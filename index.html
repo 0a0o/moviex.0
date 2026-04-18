@@ -1,0 +1,2421 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#090912">
+<title>Moviex</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
+<!-- Firebase SDK -->
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+  import { getFirestore, collection, doc, setDoc, getDoc, getDocs, onSnapshot,
+           updateDoc, deleteDoc, serverTimestamp, query, orderBy, limit, where
+         } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+  import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword,
+           signOut, onAuthStateChanged
+         } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyCFb2sJHesqN2KdZEBUUIqlf7ymktUM2mc",
+    authDomain: "moviex-c526e.firebaseapp.com",
+    projectId: "moviex-c526e",
+    storageBucket: "moviex-c526e.firebasestorage.app",
+    messagingSenderId: "836152169700",
+    appId: "1:836152169700:web:d4534f2bcad258ce22c8f1"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  window._db = getFirestore(app);
+  window._auth = getAuth(app);
+
+  // ─── FIREBASE HELPERS ───
+  window.FB = {
+    db: window._db,
+    auth: window._auth,
+
+    // Users
+    async saveUser(user) {
+      try {
+        const u = {...user}; delete u.password;
+        await setDoc(doc(window._db, 'users', u.id), {
+          ...u, updatedAt: serverTimestamp()
+        }, { merge: true });
+      } catch(e) { console.warn('FB saveUser:', e.message); }
+    },
+
+    async getUser(id) {
+      try {
+        const d = await getDoc(doc(window._db, 'users', id));
+        return d.exists() ? d.data() : null;
+      } catch(e) { return null; }
+    },
+
+    async getAllUsers() {
+      try {
+        const snap = await getDocs(collection(window._db, 'users'));
+        return snap.docs.map(d => d.data());
+      } catch(e) { return []; }
+    },
+
+    // Videos
+    async saveVideo(video) {
+      try {
+        await setDoc(doc(window._db, 'videos', video.id), {
+          ...video, updatedAt: serverTimestamp()
+        }, { merge: true });
+      } catch(e) { console.warn('FB saveVideo:', e.message); }
+    },
+
+    async deleteVideo(id) {
+      try { await deleteDoc(doc(window._db, 'videos', id)); } catch(e) {}
+    },
+
+    async getAllVideos() {
+      try {
+        const snap = await getDocs(collection(window._db, 'videos'));
+        return snap.docs.map(d => d.data());
+      } catch(e) { return []; }
+    },
+
+    // Posts
+    async savePost(post) {
+      try {
+        await setDoc(doc(window._db, 'posts', post.id), {
+          ...post, updatedAt: serverTimestamp()
+        }, { merge: true });
+      } catch(e) { console.warn('FB savePost:', e.message); }
+    },
+
+    async deletePost(id) {
+      try { await deleteDoc(doc(window._db, 'posts', id)); } catch(e) {}
+    },
+
+    async getAllPosts() {
+      try {
+        const snap = await getDocs(collection(window._db, 'posts'));
+        return snap.docs.map(d => d.data());
+      } catch(e) { return []; }
+    },
+
+    // Notifications
+    async saveNotif(notif) {
+      try {
+        await setDoc(doc(window._db, 'notifs', String(notif.id)), {
+          ...notif, updatedAt: serverTimestamp()
+        }, { merge: true });
+      } catch(e) {}
+    },
+
+    async getAllNotifs() {
+      try {
+        const snap = await getDocs(collection(window._db, 'notifs'));
+        return snap.docs.map(d => d.data());
+      } catch(e) { return []; }
+    },
+
+    async deleteNotif(id) {
+      try { await deleteDoc(doc(window._db, 'notifs', String(id))); } catch(e) {}
+    },
+
+    // Real-time video listener (live updates feed)
+    listenVideos(callback) {
+      try {
+        return onSnapshot(collection(window._db, 'videos'), snap => {
+          const vids = snap.docs.map(d => d.data());
+          callback(vids);
+        });
+      } catch(e) { return () => {}; }
+    },
+
+    // Real-time posts listener
+    listenPosts(callback) {
+      try {
+        return onSnapshot(collection(window._db, 'posts'), snap => {
+          const ps = snap.docs.map(d => d.data());
+          callback(ps);
+        });
+      } catch(e) { return () => {}; }
+    }
+  };
+
+  // Signal that Firebase is ready
+  window._fbReady = true;
+  document.dispatchEvent(new Event('fbReady'));
+  console.log('%c🔥 Firebase Connected - Moviex', 'color:#e63946;font-weight:bold;font-size:14px;');
+</script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+:root{
+  --bg:#090912;--bg2:#0f0f1a;--bg3:#161623;--bg4:#1e1e2e;
+  --txt:#eeeeff;--txt2:#8080aa;--txt3:#4a4a7a;
+  --red:#e63946;--blue:#4361ee;--green:#06d6a0;--gold:#ffd60a;--purple:#7209b7;
+  --grad:linear-gradient(135deg,#e63946,#7209b7);
+  --border:rgba(255,255,255,.07);--border2:rgba(255,255,255,.12);
+  --r:14px;--r2:20px;
+}
+body.light{
+  --bg:#f0f2ff;--bg2:#fff;--bg3:#e8eaf8;--bg4:#dde0f5;
+  --txt:#0a0a1f;--txt2:#5555aa;--txt3:#9999cc;
+  --border:rgba(0,0,0,.07);--border2:rgba(0,0,0,.12);
+}
+html,body{height:100%;overflow:hidden;}
+body{background:var(--bg);color:var(--txt);font-family:'Cairo',sans-serif;max-width:430px;margin:0 auto;display:flex;flex-direction:column;position:relative;}
+
+/* SCROLLBAR */
+::-webkit-scrollbar{width:3px;height:3px;}
+::-webkit-scrollbar-thumb{background:var(--bg4);border-radius:3px;}
+
+/* HEADER */
+.hdr{height:54px;background:var(--bg);border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;padding:0 14px;flex-shrink:0;z-index:100;}
+.logo{font-size:22px;font-weight:900;background:var(--grad);-webkit-background-clip:text;-webkit-text-fill-color:transparent;cursor:pointer;letter-spacing:-1px;}
+.hdr-r{display:flex;align-items:center;gap:8px;}
+.ibtn{width:36px;height:36px;border-radius:10px;background:var(--bg3);border:1px solid var(--border2);display:flex;align-items:center;justify-content:center;cursor:pointer;position:relative;transition:.15s;flex-shrink:0;}
+.ibtn:active{transform:scale(.91);}
+.ibtn svg{width:17px;height:17px;stroke:var(--txt2);stroke-width:2;fill:none;}
+.ibtn.acc{background:var(--red);border-color:var(--red);}
+.ibtn.acc svg{stroke:#fff;}
+.av-hdr{width:32px;height:32px;border-radius:50%;background:var(--grad);overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:#fff;cursor:pointer;border:2px solid rgba(230,57,70,.5);}
+.av-hdr img{width:100%;height:100%;object-fit:cover;}
+.nbadge{position:absolute;top:-3px;right:-3px;background:var(--red);color:#fff;border-radius:50%;font-size:8px;min-width:14px;height:14px;display:flex;align-items:center;justify-content:center;font-weight:700;border:1.5px solid var(--bg);}
+
+/* SEARCH */
+.srow{padding:8px 14px;background:var(--bg);border-bottom:1px solid var(--border);flex-shrink:0;}
+.sinp{display:flex;background:var(--bg3);border:1px solid var(--border2);border-radius:50px;overflow:hidden;}
+.sinp input{flex:1;padding:9px 14px;background:transparent;border:none;color:var(--txt);font-family:'Cairo',sans-serif;font-size:13px;outline:none;}
+.sinp input::placeholder{color:var(--txt3);}
+.sinp button{padding:9px 14px;background:var(--red);border:none;cursor:pointer;display:flex;align-items:center;}
+.sinp button svg{width:15px;height:15px;stroke:#fff;stroke-width:2.5;fill:none;}
+
+/* NAV TABS */
+.ntabs{display:flex;overflow-x:auto;background:var(--bg);border-bottom:1px solid var(--border);flex-shrink:0;}
+.ntabs::-webkit-scrollbar{display:none;}
+.ntab{flex-shrink:0;padding:10px 14px;font-size:12px;font-weight:700;color:var(--txt3);cursor:pointer;border-bottom:2.5px solid transparent;white-space:nowrap;transition:.15s;}
+.ntab.active{color:var(--red);border-bottom-color:var(--red);}
+
+/* PAGE AREA */
+#pageArea{flex:1;overflow-y:auto;overflow-x:hidden;padding-bottom:70px;}
+.page{display:none;animation:fadeIn .2s ease;}
+.page.active{display:block;}
+@keyframes fadeIn{from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:none;}}
+
+/* VIDEO LIST (YouTube-style, 1 column) */
+.vlist{display:flex;flex-direction:column;gap:0;}
+.vcard{background:var(--bg);cursor:pointer;border-bottom:1px solid var(--border);animation:fadeIn .3s ease both;transition:.2s;}
+.vcard:active{background:var(--bg3);}
+.vcard:nth-child(1){animation-delay:.03s}
+.vcard:nth-child(2){animation-delay:.06s}
+.vcard:nth-child(3){animation-delay:.09s}
+.vcard:nth-child(4){animation-delay:.12s}
+.vcard:nth-child(5){animation-delay:.15s}
+
+.vthumb{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;background:var(--bg3);}
+.vthumb img{width:100%;height:100%;object-fit:cover;display:block;transition:.3s;}
+.vcard:hover .vthumb img{transform:scale(1.02);}
+.vdur{position:absolute;bottom:6px;left:6px;background:rgba(0,0,0,.88);color:#fff;font-size:10px;padding:2px 6px;border-radius:5px;font-weight:700;}
+.vtlbl{position:absolute;top:6px;right:6px;font-size:9px;padding:2px 7px;border-radius:20px;font-weight:700;}
+.vtlbl.short{background:var(--red);color:#fff;}
+.vtlbl.normal{background:var(--blue);color:#fff;}
+.vage-lbl{position:absolute;top:6px;left:6px;font-size:9px;padding:2px 6px;border-radius:5px;background:rgba(0,0,0,.75);color:var(--gold);font-weight:700;}
+
+.vbody{padding:10px 14px;}
+.vch-row{display:flex;align-items:flex-start;gap:10px;}
+.vch-av{width:36px;height:36px;border-radius:50%;background:var(--grad);display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;color:#fff;overflow:hidden;flex-shrink:0;cursor:pointer;margin-top:2px;}
+.vch-av img{width:100%;height:100%;object-fit:cover;}
+.vmeta-col{flex:1;min-width:0;}
+.vtitle{font-size:13px;font-weight:700;line-height:1.4;margin-bottom:4px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+.vch-meta{font-size:11px;color:var(--txt2);display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+.vch-name{cursor:pointer;font-weight:600;}
+.vch-name:hover{color:var(--txt);}
+.vbadge{display:inline-flex;align-items:center;gap:2px;background:rgba(67,97,238,.18);color:var(--blue);font-size:8px;font-weight:700;padding:1px 5px;border-radius:10px;border:1px solid rgba(67,97,238,.3);vertical-align:middle;}
+.vbadge svg{width:8px;height:8px;stroke:var(--blue);stroke-width:3;fill:none;}
+.owner-acts{display:flex;gap:6px;margin-top:8px;}
+.oa-btn{padding:5px 12px;border-radius:20px;border:1px solid var(--border2);background:var(--bg3);color:var(--txt2);font-family:'Cairo',sans-serif;font-size:10px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:4px;transition:.15s;}
+.oa-btn:active{transform:scale(.95);}
+.oa-btn svg{width:12px;height:12px;stroke:currentColor;stroke-width:2;fill:none;}
+.oa-btn.edit{color:var(--blue);border-color:rgba(67,97,238,.3);}
+.oa-btn.del{color:var(--red);border-color:rgba(230,57,70,.3);}
+.oa-btn.share{color:var(--green);border-color:rgba(6,214,160,.3);}
+
+/* BOT NAV */
+.bot-nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:430px;background:var(--bg);border-top:1px solid var(--border);display:flex;align-items:center;height:60px;z-index:200;}
+.bnav{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;cursor:pointer;color:var(--txt3);padding:4px;transition:.15s;}
+.bnav.active{color:var(--red);}
+.bnav svg{width:22px;height:22px;stroke:currentColor;stroke-width:2;fill:none;}
+.bnav span{font-size:9px;font-weight:700;}
+.plus-btn{width:46px;height:46px;border-radius:50%;background:var(--grad);display:flex;align-items:center;justify-content:center;box-shadow:0 4px 16px rgba(230,57,70,.5);cursor:pointer;}
+.plus-btn svg{width:22px;height:22px;stroke:#fff;stroke-width:2.5;fill:none;}
+
+/* FULLSCREEN */
+.fspage{position:fixed;top:0;left:50%;transform:translateX(-50%);width:100%;max-width:430px;height:100%;background:var(--bg);z-index:500;display:none;flex-direction:column;}
+
+/* ════ SHORTS TikTok Style ════ */
+.shorts-wrap{flex:1;position:relative;overflow:hidden;background:#000;}
+.short-slide{position:absolute;width:100%;height:100%;top:0;left:0;}
+.short-slide video{width:100%;height:100%;object-fit:cover;}
+.s-grad{position:absolute;inset:0;background:linear-gradient(transparent 28%,rgba(0,0,0,.88));pointer-events:none;}
+.s-top{position:absolute;top:0;left:0;right:0;height:54px;display:flex;align-items:center;padding:0 14px;gap:10px;background:linear-gradient(rgba(0,0,0,.55),transparent);z-index:4;}
+.s-back{width:34px;height:34px;background:rgba(0,0,0,.45);border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;border:none;}
+.s-back svg{width:18px;height:18px;stroke:#fff;stroke-width:2.5;fill:none;}
+.s-pause-ico{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%) scale(0);width:60px;height:60px;border-radius:50%;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;transition:.18s;pointer-events:none;z-index:10;}
+.s-pause-ico.show{transform:translate(-50%,-50%) scale(1);}
+.s-pause-ico svg{width:26px;height:26px;stroke:#fff;stroke-width:2;fill:none;}
+.s-prog{position:absolute;top:0;left:0;right:0;height:2.5px;background:rgba(255,255,255,.2);z-index:5;}
+.s-prog-inner{height:100%;background:var(--red);width:0;transition:width .1s linear;}
+.s-info{position:absolute;bottom:80px;right:14px;left:70px;z-index:4;}
+.s-chname{font-size:14px;font-weight:700;color:#fff;cursor:pointer;margin-bottom:4px;display:flex;align-items:center;gap:6px;}
+.s-ttl{font-size:12px;color:rgba(255,255,255,.85);line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+.s-desc{font-size:10px;color:rgba(255,255,255,.6);margin-top:3px;}
+.s-side{position:absolute;bottom:80px;left:12px;display:flex;flex-direction:column;align-items:center;gap:16px;z-index:4;}
+.sact{display:flex;flex-direction:column;align-items:center;gap:3px;}
+.sact-c{width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.14);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;border:none;transition:.15s;cursor:pointer;}
+.sact-c:active{transform:scale(.87);}
+.sact-c svg{width:21px;height:21px;stroke:#fff;stroke-width:2;fill:none;}
+.sact-c.liked svg{stroke:var(--red);fill:rgba(230,57,70,.3);}
+.sact-c.liked{background:rgba(230,57,70,.25);}
+.sact-c.disliked svg{stroke:#aaa;}
+.sact-c.disliked{background:rgba(150,150,150,.25);}
+.sact-l{font-size:10px;color:#fff;font-weight:700;text-align:center;}
+.s-av-wrap{position:relative;cursor:pointer;margin-bottom:4px;}
+.s-ch-av{width:44px;height:44px;border-radius:50%;border:2.5px solid #fff;overflow:hidden;background:var(--grad);display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:700;color:#fff;}
+.s-ch-av img{width:100%;height:100%;object-fit:cover;}
+/* Instagram-style follow on shorts */
+.s-fw-dot{position:absolute;bottom:-6px;left:50%;transform:translateX(-50%);background:var(--red);color:#fff;border:2px solid #000;border-radius:50%;width:18px;height:18px;font-size:13px;display:flex;align-items:center;justify-content:center;cursor:pointer;font-family:'Cairo',sans-serif;font-weight:700;line-height:1;}
+.s-fw-dot.following{background:#333;color:#aaa;}
+.s-settings-btn{position:absolute;top:54px;right:12px;width:34px;height:34px;background:rgba(0,0,0,.45);border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;border:none;z-index:5;}
+.s-settings-btn svg{width:16px;height:16px;stroke:#fff;stroke-width:2;fill:none;}
+
+/* ════ PLAYER ════ */
+.player-page{display:none;flex-direction:column;height:100%;}
+.p-top{display:flex;align-items:center;gap:8px;padding:10px 14px;background:var(--bg);border-bottom:1px solid var(--border);flex-shrink:0;}
+.p-top button{background:none;border:none;cursor:pointer;display:flex;align-items:center;}
+.p-top button svg{width:20px;height:20px;stroke:var(--txt);stroke-width:2.5;fill:none;}
+.p-scroll{flex:1;overflow-y:auto;}
+.p-vid-wrap{position:relative;background:#000;}
+.p-vid-wrap video{width:100%;display:block;max-height:240px;}
+.p-vid-overlay{position:absolute;inset:0;cursor:pointer;display:flex;align-items:center;justify-content:center;}
+.p-pause-ico{width:54px;height:54px;border-radius:50%;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;opacity:0;transition:.18s;pointer-events:none;}
+.p-pause-ico.show{opacity:1;}
+.p-pause-ico svg{width:24px;height:24px;stroke:#fff;stroke-width:2;fill:none;}
+.p-qual{position:absolute;top:8px;right:8px;background:rgba(0,0,0,.7);color:#fff;border:none;font-family:'Cairo',sans-serif;font-size:10px;padding:4px 10px;border-radius:14px;cursor:pointer;}
+/* YouTube-style subscribe bar */
+.p-ch-bar{padding:10px 14px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border);}
+.p-ch-left{display:flex;align-items:center;gap:10px;cursor:pointer;flex:1;min-width:0;}
+.p-ch-av{width:38px;height:38px;border-radius:50%;background:var(--grad);overflow:hidden;display:flex;align-items:center;justify-content:center;font-weight:700;color:#fff;font-size:14px;flex-shrink:0;}
+.p-ch-av img{width:100%;height:100%;object-fit:cover;}
+.p-ch-info{flex:1;min-width:0;}
+.p-ch-name{font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.p-ch-subs{font-size:10px;color:var(--txt2);}
+/* YouTube red subscribe button */
+.yt-sub-btn{padding:7px 16px;border-radius:20px;background:var(--red);color:#fff;font-family:'Cairo',sans-serif;font-size:12px;font-weight:700;border:none;cursor:pointer;flex-shrink:0;}
+.yt-sub-btn.following{background:var(--bg4);color:var(--txt2);border:1px solid var(--border2);}
+.p-body{padding:12px 14px;}
+.p-title{font-size:15px;font-weight:700;line-height:1.4;margin-bottom:5px;}
+.p-desc-wrap{margin-bottom:10px;}
+.p-desc{font-size:12px;color:var(--txt2);line-height:1.6;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer;}
+.p-desc.expanded{-webkit-line-clamp:unset;overflow:visible;}
+.p-show-more{font-size:11px;color:var(--blue);cursor:pointer;margin-top:3px;}
+.p-stats-row{display:flex;gap:10px;margin-bottom:12px;font-size:11px;color:var(--txt2);flex-wrap:wrap;}
+.p-acts{display:flex;gap:8px;margin-bottom:14px;overflow-x:auto;padding-bottom:2px;border-bottom:1px solid var(--border);padding-bottom:14px;}
+.p-acts::-webkit-scrollbar{display:none;}
+.pabtn{flex-shrink:0;padding:8px 16px;border-radius:20px;background:var(--bg3);border:1px solid var(--border2);color:var(--txt);font-family:'Cairo',sans-serif;font-size:12px;display:flex;align-items:center;gap:5px;cursor:pointer;transition:.15s;}
+.pabtn svg{width:15px;height:15px;stroke:currentColor;stroke-width:2;fill:none;}
+.pabtn:active{transform:scale(.95);}
+.pabtn.liked{background:rgba(230,57,70,.18);color:var(--red);border-color:var(--red);}
+.pabtn.disliked{background:rgba(67,97,238,.15);color:var(--blue);border-color:var(--blue);}
+.dl-prog{height:3px;background:var(--bg4);border-radius:3px;overflow:hidden;margin-bottom:10px;display:none;}
+.dl-prog-b{height:100%;background:var(--green);width:0;transition:width .2s;}
+.com-sec{padding-top:10px;}
+.com-hdr{font-size:14px;font-weight:700;margin-bottom:12px;}
+.comment{padding:10px;background:var(--bg3);border-radius:var(--r);margin-bottom:8px;border:1px solid var(--border);}
+.com-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:5px;}
+.com-u{display:flex;align-items:center;gap:7px;}
+.com-av{width:26px;height:26px;border-radius:50%;background:var(--blue);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#fff;overflow:hidden;}
+.com-av img{width:100%;height:100%;object-fit:cover;}
+.com-name{font-size:12px;font-weight:700;}
+.com-time{font-size:9px;color:var(--txt3);}
+.com-txt{font-size:12px;line-height:1.5;margin-bottom:6px;}
+.com-acts{display:flex;gap:8px;align-items:center;}
+.com-lbtn{font-size:10px;color:var(--txt2);cursor:pointer;display:flex;align-items:center;gap:3px;background:none;border:none;font-family:'Cairo',sans-serif;}
+.com-lbtn.liked{color:var(--red);}
+.com-rbtn{font-size:10px;color:var(--blue);cursor:pointer;background:none;border:none;font-family:'Cairo',sans-serif;}
+.replies-w{margin-top:8px;padding-right:14px;border-right:2px solid var(--border2);}
+.add-com{display:flex;gap:8px;margin-top:12px;}
+.add-com input{flex:1;padding:9px 13px;background:var(--bg3);border:1px solid var(--border2);border-radius:20px;color:var(--txt);font-family:'Cairo',sans-serif;font-size:12px;outline:none;}
+.add-com input:focus{border-color:var(--red);}
+.add-com button{padding:9px 16px;background:var(--red);border:none;border-radius:20px;color:#fff;font-family:'Cairo',sans-serif;font-size:12px;font-weight:700;cursor:pointer;}
+.sugg-ttl{font-size:14px;font-weight:700;margin:14px 0 10px;padding:0 14px;}
+
+/* PROFILE PAGE */
+.profile-hdr{background:linear-gradient(135deg,#e63946 0%,#7209b7 100%);padding:20px 14px 0;position:relative;}
+.profile-av-w{position:relative;display:inline-block;margin-bottom:10px;}
+.profile-av{width:80px;height:80px;border-radius:50%;border:3px solid #fff;overflow:hidden;background:var(--bg4);display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:700;color:#fff;}
+.profile-av img{width:100%;height:100%;object-fit:cover;}
+.profile-av-edit{position:absolute;bottom:0;right:0;width:26px;height:26px;background:var(--red);border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;border:2px solid #fff;}
+.profile-av-edit svg{width:12px;height:12px;stroke:#fff;stroke-width:2.5;fill:none;}
+.profile-name{font-size:18px;font-weight:900;margin-bottom:2px;display:flex;align-items:center;gap:6px;}
+.profile-uname{font-size:12px;opacity:.75;margin-bottom:5px;}
+.profile-bio{font-size:12px;opacity:.85;margin-bottom:10px;line-height:1.5;cursor:pointer;padding:6px 10px;background:rgba(0,0,0,.2);border-radius:10px;display:inline-block;max-width:100%;}
+.profile-stats{display:flex;gap:20px;margin-bottom:14px;}
+.pstat-n{font-size:17px;font-weight:700;}
+.pstat-l{font-size:10px;opacity:.7;}
+.ptabs{display:flex;background:var(--bg2);border-bottom:1px solid var(--border);}
+.ptab{flex:1;text-align:center;padding:10px;font-size:12px;font-weight:700;color:var(--txt3);cursor:pointer;border-bottom:2.5px solid transparent;transition:.15s;}
+.ptab.active{color:var(--red);border-bottom-color:var(--red);}
+
+/* CHANNEL PAGE */
+.ch-page{display:none;flex-direction:column;height:100%;}
+.ch-scroll{flex:1;overflow-y:auto;}
+
+/* LIVE */
+.live-page{display:none;flex-direction:column;height:100%;background:#000;position:relative;}
+.live-vid{width:100%;flex:1;object-fit:cover;display:block;}
+.live-badge{position:absolute;top:58px;left:14px;background:var(--red);color:#fff;font-size:10px;font-weight:700;padding:3px 10px;border-radius:14px;z-index:3;}
+.live-viewers{position:absolute;top:58px;right:14px;background:rgba(0,0,0,.6);color:#fff;font-size:10px;padding:3px 10px;border-radius:14px;z-index:3;}
+.live-coms{position:absolute;bottom:72px;left:0;right:0;padding:10px;max-height:200px;overflow:hidden;display:flex;flex-direction:column;gap:4px;z-index:3;}
+.live-msg{background:rgba(0,0,0,.58);backdrop-filter:blur(4px);color:#fff;font-size:11px;padding:5px 11px;border-radius:18px;display:inline-block;max-width:82%;}
+.live-inp-row{position:absolute;bottom:0;left:0;right:0;padding:8px 14px;display:flex;gap:8px;background:rgba(0,0,0,.78);height:60px;align-items:center;z-index:3;}
+.live-inp{flex:1;padding:9px 14px;background:rgba(255,255,255,.14);border:none;border-radius:20px;color:#fff;font-family:'Cairo',sans-serif;font-size:12px;outline:none;}
+.live-top{position:absolute;top:0;left:0;right:0;height:54px;display:flex;align-items:center;padding:0 14px;gap:10px;background:linear-gradient(rgba(0,0,0,.65),transparent);z-index:3;}
+
+/* MODALS */
+.modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);backdrop-filter:blur(5px);z-index:800;align-items:flex-end;justify-content:center;}
+.modal.center{align-items:center;}
+.mbox{background:var(--bg2);border-radius:22px 22px 0 0;padding:20px;width:100%;max-width:430px;max-height:93vh;overflow-y:auto;animation:slideUp .3s ease;}
+.modal.center .mbox{border-radius:var(--r2);max-width:360px;animation:popIn .25s ease;}
+@keyframes slideUp{from{transform:translateY(100%);}to{transform:translateY(0);}}
+@keyframes popIn{from{opacity:0;transform:scale(.9);}to{opacity:1;transform:scale(1);}}
+.mhandle{width:36px;height:4px;background:var(--bg4);border-radius:4px;margin:0 auto 16px;}
+.mtitle{font-size:16px;font-weight:700;margin-bottom:14px;}
+.minp{width:100%;padding:11px 14px;background:var(--bg3);border:1px solid var(--border2);border-radius:var(--r);color:var(--txt);font-family:'Cairo',sans-serif;font-size:13px;margin-bottom:10px;outline:none;transition:.2s;}
+.minp:focus{border-color:var(--red);box-shadow:0 0 0 3px rgba(230,57,70,.1);}
+.minp::placeholder{color:var(--txt3);}
+textarea.minp{resize:none;}
+select.minp option{background:var(--bg2);}
+.mbtn{width:100%;padding:12px;border-radius:var(--r);border:none;font-family:'Cairo',sans-serif;font-size:13px;font-weight:700;cursor:pointer;margin-top:4px;transition:.2s;}
+.mbtn:active{transform:scale(.98);}
+.mbtn.red{background:var(--red);color:#fff;}
+.mbtn.blue{background:var(--blue);color:#fff;}
+.mbtn.sub{background:var(--bg3);color:var(--txt2);border:1px solid var(--border2);}
+.mbtn.grad{background:var(--grad);color:#fff;}
+.err-txt{color:var(--red);font-size:11px;margin-bottom:6px;}
+.atabs{display:flex;gap:5px;margin-bottom:14px;background:var(--bg3);border-radius:12px;padding:4px;}
+.atab{flex:1;text-align:center;padding:8px;border-radius:9px;cursor:pointer;font-size:12px;font-weight:700;color:var(--txt2);transition:.2s;}
+.atab.active{background:var(--red);color:#fff;}
+.gbtn-row{display:flex;gap:8px;margin-bottom:10px;}
+.gbtn{flex:1;padding:10px;border-radius:var(--r);border:1px solid var(--border2);background:var(--bg3);color:var(--txt2);font-family:'Cairo',sans-serif;font-size:12px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px;transition:.2s;}
+.gbtn svg{width:15px;height:15px;stroke:currentColor;stroke-width:2;fill:none;}
+.gbtn.sel{border-color:var(--red);background:rgba(230,57,70,.1);color:var(--red);}
+.upload-opts{display:flex;gap:8px;margin-bottom:12px;}
+.uopt{flex:1;padding:14px 8px;background:var(--bg3);border:1px solid var(--border2);border-radius:var(--r);text-align:center;cursor:pointer;transition:.2s;}
+.uopt svg{width:26px;height:26px;stroke:var(--txt2);stroke-width:1.5;fill:none;margin-bottom:6px;display:block;margin-left:auto;margin-right:auto;}
+.uopt-l{font-size:10px;font-weight:700;color:var(--txt2);}
+.uopt.sel{border-color:var(--red);background:rgba(230,57,70,.08);}
+.uopt.sel svg{stroke:var(--red);}
+.uopt.sel .uopt-l{color:var(--red);}
+.thumb-prev{width:100%;aspect-ratio:16/9;background:var(--bg3);border-radius:var(--r);overflow:hidden;margin-bottom:10px;position:relative;cursor:pointer;display:flex;align-items:center;justify-content:center;border:1.5px dashed var(--border2);}
+.thumb-prev img{width:100%;height:100%;object-fit:cover;display:none;}
+.thumb-ph{display:flex;flex-direction:column;align-items:center;color:var(--txt3);font-size:12px;gap:6px;}
+.thumb-ph svg{width:28px;height:28px;stroke:var(--txt3);stroke-width:1.5;fill:none;}
+.thumb-edit-ov{position:absolute;inset:0;background:rgba(0,0,0,.48);display:flex;align-items:center;justify-content:center;opacity:0;transition:.2s;}
+.thumb-prev:active .thumb-edit-ov{opacity:1;}
+.thumb-edit-ov svg{width:24px;height:24px;stroke:#fff;stroke-width:2;fill:none;}
+/* Terms checkbox */
+.terms-check-row{display:flex;align-items:flex-start;gap:10px;margin-bottom:12px;padding:10px;background:var(--bg3);border-radius:var(--r);border:1px solid var(--border2);}
+.terms-check-row input[type=checkbox]{width:18px;height:18px;margin-top:2px;cursor:pointer;accent-color:var(--red);flex-shrink:0;}
+.terms-check-label{font-size:11px;color:var(--txt2);line-height:1.6;cursor:pointer;}
+.terms-check-label span{color:var(--red);cursor:pointer;text-decoration:underline;}
+/* QUALITY SHEET */
+.q-sheet{position:fixed;bottom:-100%;left:50%;transform:translateX(-50%);width:100%;max-width:430px;background:var(--bg2);border-radius:20px 20px 0 0;padding:16px;z-index:900;transition:.3s cubic-bezier(.4,0,.2,1);border-top:1px solid var(--border2);}
+.q-sheet.open{bottom:0;}
+.q-ov{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:899;display:none;}
+.q-opt{display:flex;align-items:center;justify-content:space-between;padding:12px;border-radius:12px;cursor:pointer;transition:.15s;}
+.q-opt:active{background:var(--bg3);}
+.q-opt.active{background:rgba(230,57,70,.1);}
+.q-opt-l{font-size:13px;font-weight:600;}
+.q-opt.active .q-opt-l{color:var(--red);}
+.q-chk{width:18px;height:18px;border-radius:50%;background:var(--red);display:none;align-items:center;justify-content:center;}
+.q-opt.active .q-chk{display:flex;}
+.q-chk svg{width:10px;height:10px;stroke:#fff;stroke-width:3;fill:none;}
+/* SETTINGS */
+.sopt{display:flex;align-items:center;gap:12px;padding:13px 14px;background:var(--bg3);border-radius:var(--r);margin-bottom:8px;cursor:pointer;border:1px solid var(--border);transition:.15s;}
+.sopt:active{transform:scale(.98);}
+.sopt-ico{width:34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+.sopt-ico svg{width:17px;height:17px;stroke-width:2;fill:none;}
+.sopt-ico.red{background:rgba(230,57,70,.15);}.sopt-ico.red svg{stroke:var(--red);}
+.sopt-ico.blue{background:rgba(67,97,238,.15);}.sopt-ico.blue svg{stroke:var(--blue);}
+.sopt-ico.green{background:rgba(6,214,160,.15);}.sopt-ico.green svg{stroke:var(--green);}
+.sopt-ico.gold{background:rgba(255,214,10,.12);}.sopt-ico.gold svg{stroke:var(--gold);}
+.sopt-ico.purple{background:rgba(114,9,183,.15);}.sopt-ico.purple svg{stroke:var(--purple);}
+.sopt-txt{flex:1;}
+.sopt-lbl{font-size:13px;font-weight:700;}
+.sopt-sub{font-size:10px;color:var(--txt2);}
+.sopt svg.arr{width:13px;height:13px;stroke:var(--txt3);stroke-width:2.5;fill:none;}
+.sopt.danger .sopt-lbl{color:var(--red);}
+/* STATS */
+.stats-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;}
+.stat-card{background:var(--bg3);border-radius:var(--r);padding:12px;border:1px solid var(--border);}
+.stat-n{font-size:22px;font-weight:900;color:var(--red);}
+.stat-l{font-size:10px;color:var(--txt2);margin-top:2px;}
+/* EARN */
+.earn-card{background:var(--grad);border-radius:var(--r2);padding:20px;margin-bottom:14px;text-align:center;}
+.earn-amt{font-size:32px;font-weight:900;margin-bottom:4px;}
+/* NOTIF */
+.nitem{padding:12px;background:var(--bg3);border-radius:var(--r);margin-bottom:8px;border-right:3px solid var(--border2);position:relative;}
+.nitem.unread{border-right-color:var(--red);background:rgba(230,57,70,.05);}
+.nitem.warn{border-right-color:var(--gold);}
+.nread-btn{position:absolute;top:10px;left:10px;background:none;border:none;color:var(--blue);font-size:10px;cursor:pointer;font-family:'Cairo',sans-serif;}
+.ntime{font-size:9px;color:var(--txt3);margin-top:3px;}
+/* POST CARD */
+.post-card{background:var(--bg2);border-bottom:1px solid var(--border);padding:14px;}
+.post-header{display:flex;align-items:center;gap:10px;margin-bottom:10px;}
+.post-av{width:38px;height:38px;border-radius:50%;background:var(--grad);overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700;color:#fff;flex-shrink:0;}
+.post-av img{width:100%;height:100%;object-fit:cover;}
+.post-name{font-size:13px;font-weight:700;}
+.post-time{font-size:10px;color:var(--txt3);}
+.post-txt{font-size:13px;line-height:1.7;margin-bottom:10px;}
+.post-img{width:100%;border-radius:var(--r);margin-bottom:10px;display:block;}
+.post-acts{display:flex;gap:16px;}
+.post-act-btn{display:flex;align-items:center;gap:4px;color:var(--txt2);font-size:11px;font-weight:700;cursor:pointer;background:none;border:none;font-family:'Cairo',sans-serif;}
+.post-act-btn svg{width:16px;height:16px;stroke:currentColor;stroke-width:2;fill:none;}
+.post-act-btn.liked{color:var(--red);}
+/* TOAST */
+.toast{position:fixed;bottom:74px;left:50%;transform:translateX(-50%) translateY(8px);background:var(--bg3);border:1px solid var(--border2);color:var(--txt);padding:10px 20px;border-radius:14px;font-size:12px;font-weight:700;z-index:9999;opacity:0;transition:.25s;pointer-events:none;white-space:nowrap;box-shadow:0 4px 20px rgba(0,0,0,.6);max-width:90%;}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+.toast.s{border-color:rgba(6,214,160,.45);}
+.toast.e{border-color:rgba(230,57,70,.45);}
+/* MISC */
+.nodata{text-align:center;padding:40px 16px;color:var(--txt3);font-size:13px;}
+.nodata svg{width:46px;height:46px;stroke:var(--txt3);stroke-width:1.5;fill:none;margin-bottom:12px;display:block;margin-left:auto;margin-right:auto;}
+.divider{height:1px;background:var(--border);margin:12px 0;}
+.terms-body{font-size:12px;line-height:2;color:var(--txt2);}
+.terms-h{font-weight:700;color:var(--txt);margin:12px 0 5px;font-size:13px;}
+.av-prev-w{width:70px;height:70px;border-radius:50%;overflow:hidden;background:var(--bg3);display:none;border:3px solid var(--red);margin-bottom:12px;}
+.av-prev-w img{width:100%;height:100%;object-fit:cover;}
+.pwa-steps{background:var(--bg3);border-radius:var(--r);padding:14px;font-size:12px;line-height:2.3;color:var(--txt2);border:1px solid var(--border);}
+.pwa-steps strong{color:var(--txt);}
+.info-box{background:var(--bg3);border-radius:var(--r);padding:14px;font-size:12px;line-height:1.9;color:var(--txt2);border:1px solid var(--border);}
+.up-prog{height:3px;background:var(--bg4);border-radius:3px;overflow:hidden;margin-top:8px;display:none;}
+.up-prog-b{height:100%;background:var(--grad);width:0;transition:width .2s;}
+.admin-badge{display:inline-flex;align-items:center;gap:3px;background:rgba(230,57,70,.15);color:var(--red);font-size:9px;font-weight:700;padding:2px 6px;border-radius:12px;border:1px solid rgba(230,57,70,.3);vertical-align:middle;}
+@keyframes heartPop{0%{opacity:1;transform:translate(-50%,-50%) scale(0);}50%{opacity:1;transform:translate(-50%,-50%) scale(1.5);}100%{opacity:0;transform:translate(-50%,-50%) scale(1.1);}}
+</style>
+</head>
+<body>
+<div class="toast" id="toast"></div>
+
+<!-- HEADER -->
+<div class="hdr">
+  <div class="logo" onclick="go('home')">Moviex</div>
+  <div class="hdr-r">
+    <div class="ibtn" id="notifBtn" style="display:none" onclick="openM('notifModal')">
+      <svg viewBox="0 0 24 24"><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 01-3.46 0"/></svg>
+      <div class="nbadge" id="nbadge" style="display:none">0</div>
+    </div>
+    <div class="ibtn" onclick="openM('settingsModal')">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-2 2 2 2 0 01-2-2v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 01-2-2 2 2 0 012-2h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 010-2.83 2 2 0 012.83 0l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 012-2 2 2 0 012 2v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 012 2 2 2 0 01-2 2h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
+    </div>
+    <div class="av-hdr" id="hdrAv" style="display:none" onclick="go('mychannel')"></div>
+    <div class="ibtn acc" id="loginBtn" onclick="openM('authModal')">
+      <svg viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+    </div>
+  </div>
+</div>
+<!-- SEARCH -->
+<div class="srow">
+  <div class="sinp">
+    <input type="text" id="searchInp" placeholder="ابحث في Moviex...">
+    <button onclick="doSearch()"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg></button>
+  </div>
+</div>
+<!-- NAV TABS -->
+<div class="ntabs">
+  <div class="ntab active" data-p="home" onclick="go('home')">الرئيسية</div>
+  <div class="ntab" data-p="shorts" onclick="go('shorts')">شورتس</div>
+  <div class="ntab" data-p="posts" onclick="go('posts')">المنشورات</div>
+  <div class="ntab" data-p="following" onclick="go('following')">المتابَعون</div>
+  <div class="ntab" data-p="history" onclick="go('history')">السجل</div>
+  <div class="ntab" data-p="mychannel" onclick="go('mychannel')">قناتي</div>
+</div>
+<!-- PAGE AREA -->
+<div id="pageArea">
+  <div id="page-home" class="page active"><div class="vlist" id="homeList"></div></div>
+  <div id="page-shorts" class="page"></div>
+  <div id="page-posts" class="page"><div id="postsList"></div></div>
+  <div id="page-following" class="page"><div id="followGrid"></div></div>
+  <div id="page-history" class="page"><div class="vlist" id="histList"></div></div>
+  <div id="page-mychannel" class="page"><div id="myChBlock"></div></div>
+</div>
+<!-- BOT NAV -->
+<div class="bot-nav">
+  <div class="bnav active" data-p="home" onclick="go('home')"><svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9,22 9,12 15,12 15,22"/></svg><span>الرئيسية</span></div>
+  <div class="bnav" data-p="shorts" onclick="go('shorts')"><svg viewBox="0 0 24 24"><polygon points="5,3 19,12 5,21"/></svg><span>شورتس</span></div>
+  <div class="bnav" onclick="openUpload()"><div class="plus-btn"><svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></div><span>رفع</span></div>
+  <div class="bnav" data-p="posts" onclick="go('posts')"><svg viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4L16.5 3.5z"/></svg><span>منشورات</span></div>
+  <div class="bnav" data-p="mychannel" onclick="go('mychannel')"><svg viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg><span>حسابي</span></div>
+</div>
+
+<!-- SHORTS FULLSCREEN -->
+<div class="fspage" id="shortsPage" style="display:none;">
+  <div class="shorts-wrap" id="shortsWrap">
+    <div class="s-prog"><div class="s-prog-inner" id="sProgInner"></div></div>
+  </div>
+</div>
+
+<!-- PLAYER -->
+<div class="fspage" id="playerPage" style="display:none;flex-direction:column;">
+  <div class="p-top">
+    <button onclick="closePlayer()"><svg viewBox="0 0 24 24"><polyline points="15,18 9,12 15,6"/></svg></button>
+    <span style="font-size:13px;font-weight:700;flex:1;">مشاهدة</span>
+    <button id="pShareBtn" onclick="doShare()" style="background:none;border:none;cursor:pointer;display:flex;align-items:center;"><svg viewBox="0 0 24 24" style="width:18px;height:18px;stroke:var(--txt2);stroke-width:2;fill:none;"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg></button>
+  </div>
+  <div class="p-scroll">
+    <div class="p-vid-wrap" id="pVidWrap">
+      <video id="pvideo" playsinline></video>
+      <div class="p-vid-overlay" onclick="togglePPause()">
+        <div class="p-pause-ico" id="pPauseIco">
+          <svg id="pPauseIcoSvg" viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+        </div>
+      </div>
+      <button class="p-qual" id="pQualBtn" onclick="openQSheet()">HD 720p</button>
+    </div>
+    <!-- YouTube-style channel bar -->
+    <div class="p-ch-bar" id="pChBar">
+      <div class="p-ch-left" id="pChLeft" onclick="openChFromPlayer()">
+        <div class="p-ch-av" id="pChAv"></div>
+        <div class="p-ch-info">
+          <div class="p-ch-name" id="pChName"></div>
+          <div class="p-ch-subs" id="pChSubs"></div>
+        </div>
+      </div>
+      <button class="yt-sub-btn" id="pFwBtn" onclick="fwFromPlayer()">متابعة</button>
+    </div>
+    <div class="p-body">
+      <div class="p-title" id="pTitle"></div>
+      <div class="p-desc-wrap">
+        <div class="p-desc" id="pDesc"></div>
+        <div class="p-show-more" id="pShowMore" onclick="toggleDesc()" style="display:none;">عرض المزيد</div>
+      </div>
+      <div class="p-stats-row" id="pStats"></div>
+      <div class="p-acts">
+        <button class="pabtn" id="likeBtn" onclick="doLike()">
+          <svg viewBox="0 0 24 24"><path d="M14 9V5a3 3 0 00-3-3l-4 9v11h11.28a2 2 0 002-1.7l1.38-9a2 2 0 00-2-2.3z"/><path d="M7 22H4a2 2 0 01-2-2v-7a2 2 0 012-2h3"/></svg>
+          <span id="likeCount">0</span>
+        </button>
+        <button class="pabtn" id="dislikeBtn" onclick="doDislike()">
+          <svg viewBox="0 0 24 24"><path d="M10 15v4a3 3 0 003 3l4-9V2H5.72a2 2 0 00-2 1.7l-1.38 9a2 2 0 002 2.3z"/></svg>
+          <span id="dlikeCount">0</span>
+        </button>
+        <button class="pabtn" onclick="doDownload()">
+          <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7,10 12,15 17,10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>تحميل
+        </button>
+        <button class="pabtn" onclick="doShare()">
+          <svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>مشاركة
+        </button>
+      </div>
+      <div class="dl-prog" id="dlProgW"><div class="dl-prog-b" id="dlProgB"></div></div>
+      <div class="divider"></div>
+      <div class="com-sec">
+        <div class="com-hdr">التعليقات (<span id="comCount">0</span>)</div>
+        <div id="commentsList"></div>
+        <div class="add-com">
+          <input type="text" id="newComInp" placeholder="أضف تعليقاً...">
+          <button onclick="addComment()">إرسال</button>
+        </div>
+      </div>
+      <div class="sugg-ttl">مقترحة لك</div>
+      <div class="vlist" id="suggList"></div>
+    </div>
+  </div>
+</div>
+
+<!-- CHANNEL PAGE -->
+<div class="fspage ch-page" id="channelPage" style="display:none;">
+  <div class="p-top">
+    <button onclick="closeChPage()"><svg viewBox="0 0 24 24"><polyline points="15,18 9,12 15,6"/></svg></button>
+    <span style="font-size:13px;font-weight:700;" id="chPageTitle">القناة</span>
+  </div>
+  <div class="ch-scroll">
+    <div id="chPageHdr"></div>
+    <div class="ptabs" id="chPageTabs">
+      <div class="ptab active" data-ct="videos" onclick="switchChTab('videos')">الفيديوهات</div>
+      <div class="ptab" data-ct="shorts" onclick="switchChTab('shorts')">الشورتس</div>
+      <div class="ptab" data-ct="posts" onclick="switchChTab('posts')">المنشورات</div>
+    </div>
+    <div id="chPageContent" style="padding:10px;"><div class="vlist" id="chPageList"></div></div>
+  </div>
+</div>
+
+<!-- LIVE PAGE -->
+<div class="fspage live-page" id="livePage" style="display:none;">
+  <div class="live-top">
+    <button class="s-back" onclick="endLive()"><svg viewBox="0 0 24 24"><polyline points="15,18 9,12 15,6"/></svg></button>
+    <span style="color:#fff;font-size:14px;font-weight:700;flex:1;text-align:center;">Moviex Live</span>
+    <button onclick="endLive()" style="background:var(--red);border:none;color:#fff;padding:5px 14px;border-radius:16px;font-family:'Cairo',sans-serif;font-size:12px;font-weight:700;cursor:pointer;">انهاء</button>
+  </div>
+  <video id="liveVid" class="live-vid" autoplay muted playsinline></video>
+  <div class="live-badge">LIVE</div>
+  <div class="live-viewers"><span id="liveCount">0</span> مشاهد</div>
+  <div class="live-coms" id="liveComs"></div>
+  <div class="live-inp-row">
+    <input class="live-inp" id="liveInp" placeholder="أكتب تعليق...">
+    <button onclick="sendLiveMsg()" style="padding:8px 16px;background:var(--red);border:none;border-radius:20px;color:#fff;font-family:'Cairo',sans-serif;font-size:12px;font-weight:700;cursor:pointer;">إرسال</button>
+  </div>
+</div>
+
+<!-- AUTH MODAL -->
+<div class="modal" id="authModal">
+  <div class="mbox">
+    <div class="mhandle"></div>
+    <div style="text-align:center;margin-bottom:16px;font-size:22px;font-weight:900;background:var(--grad);-webkit-background-clip:text;-webkit-text-fill-color:transparent;">Moviex</div>
+    <div class="atabs">
+      <div class="atab active" id="liTab" onclick="switchAuthTab('login')">دخول</div>
+      <div class="atab" id="riTab" onclick="switchAuthTab('register')">حساب جديد</div>
+    </div>
+    <!-- LOGIN -->
+    <div id="loginForm">
+      <input class="minp" id="liUser" placeholder="اسم المستخدم">
+      <input class="minp" id="liPass" type="password" placeholder="كلمة المرور">
+      <button class="mbtn red" onclick="doLogin()">دخول</button>
+      <div class="err-txt" id="liErr"></div>
+    </div>
+    <!-- REGISTER -->
+    <div id="regForm" style="display:none;">
+      <input class="minp" id="riUser" placeholder="@اسم المستخدم (بدون مسافات)">
+      <input class="minp" id="riDisplay" placeholder="الاسم الظاهر">
+      <input class="minp" id="riPass" type="password" placeholder="كلمة المرور (8+ حروف وأرقام)">
+      <input class="minp" id="riConf" type="password" placeholder="تأكيد كلمة المرور">
+      <input class="minp" id="riAge" type="number" placeholder="العمر (13 سنة فأكثر)" min="13" max="100">
+      <textarea class="minp" id="riBio" rows="2" placeholder="السيرة الذاتية (اختياري)..."></textarea>
+      <div style="font-size:11px;color:var(--txt2);margin-bottom:8px;">الجنس:</div>
+      <div class="gbtn-row">
+        <button class="gbtn" id="gM" onclick="selGender('male')">
+          <svg viewBox="0 0 24 24"><circle cx="10" cy="14" r="5"/><path d="M14.29 9.71L19 5M19 5h-4M19 5v4"/></svg>ذكر
+        </button>
+        <button class="gbtn" id="gF" onclick="selGender('female')">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="5"/><line x1="12" y1="13" x2="12" y2="21"/><line x1="9" y1="18" x2="15" y2="18"/></svg>أنثى
+        </button>
+      </div>
+      <div style="font-size:11px;color:var(--txt2);margin-bottom:8px;">الصورة الشخصية (اختياري):</div>
+      <div style="display:flex;gap:8px;margin-bottom:10px;">
+        <button class="mbtn sub" style="flex:1;margin-top:0;font-size:11px;" onclick="document.getElementById('regAvF').click()">من الجهاز</button>
+        <button class="mbtn sub" style="flex:1;margin-top:0;font-size:11px;" onclick="document.getElementById('regCamF').click()">الكاميرا</button>
+      </div>
+      <input type="file" id="regAvF" accept="image/*" style="display:none;" onchange="handleRegAv(this)">
+      <input type="file" id="regCamF" accept="image/*" capture="user" style="display:none;" onchange="handleRegAv(this)">
+      <div class="av-prev-w" id="regAvPrev"><img id="regAvImg" src="" alt=""></div>
+      <!-- TERMS CHECKBOX -->
+      <div class="terms-check-row">
+        <input type="checkbox" id="termsCheck">
+        <label class="terms-check-label" for="termsCheck">
+          أوافق على <span onclick="openM('termsModal')">سياسة الاستخدام والشروط والأحكام</span> الخاصة بمنصة Moviex
+        </label>
+      </div>
+      <button class="mbtn grad" onclick="doRegister()">انشاء الحساب</button>
+      <div class="err-txt" id="riErr"></div>
+    </div>
+  </div>
+</div>
+
+<!-- UPLOAD MODAL -->
+<div class="modal" id="uploadModal">
+  <div class="mbox">
+    <div class="mhandle"></div>
+    <div class="mtitle">رفع محتوى جديد</div>
+    <div class="upload-opts">
+      <div class="uopt sel" id="uTV" onclick="selUType('video')">
+        <svg viewBox="0 0 24 24"><polygon points="23,7 16,12 23,17"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
+        <div class="uopt-l">فيديو</div>
+      </div>
+      <div class="uopt" id="uTS" onclick="selUType('short')">
+        <svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2"/></svg>
+        <div class="uopt-l">شورت</div>
+      </div>
+      <div class="uopt" id="uTSt" onclick="selUType('story')">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12,6 12,12 16,14"/></svg>
+        <div class="uopt-l">حالة</div>
+      </div>
+      <div class="uopt" id="uTL" onclick="selUType('live')">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 010 8.49M7.76 16.24a6 6 0 010-8.49"/></svg>
+        <div class="uopt-l">بث مباشر</div>
+      </div>
+    </div>
+    <div id="uploadForm">
+      <div class="upload-opts" style="margin-bottom:10px;">
+        <div class="uopt" id="uSrcF" onclick="selUSrc('file')">
+          <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17,8 12,3 7,8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          <div class="uopt-l">الجهاز</div>
+        </div>
+        <div class="uopt" id="uSrcC" onclick="selUSrc('camera')">
+          <svg viewBox="0 0 24 24"><path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z"/><circle cx="12" cy="13" r="4"/></svg>
+          <div class="uopt-l">الكاميرا</div>
+        </div>
+      </div>
+      <input type="file" id="uFileInp" accept="video/*" style="display:none;" onchange="handleUFile(this)">
+      <input type="file" id="uCamInp" accept="video/*" capture="environment" style="display:none;" onchange="handleUFile(this)">
+      <input class="minp" id="uTitle" placeholder="العنوان *">
+      <textarea class="minp" id="uDesc" rows="2" placeholder="الوصف..."></textarea>
+      <div style="font-size:11px;color:var(--txt2);margin-bottom:7px;">غلاف المقطع (اختياري):</div>
+      <div class="thumb-prev" id="thumbPrev" onclick="document.getElementById('thumbF').click()">
+        <img id="thumbImg" src="" alt="">
+        <div class="thumb-ph" id="thumbPh">
+          <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21,15 16,10 5,21"/></svg>
+          <span>اضغط لاضافة غلاف للمقطع</span>
+        </div>
+        <div class="thumb-edit-ov"><svg viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg></div>
+      </div>
+      <input type="file" id="thumbF" accept="image/*" style="display:none;" onchange="handleThumb(this)">
+      <select class="minp" id="uAge">
+        <option value="all">للجميع (+0)</option>
+        <option value="13">+13</option>
+        <option value="16">+16</option>
+        <option value="18">+18</option>
+      </select>
+      <div id="uFileInfo" style="font-size:10px;color:var(--green);margin-bottom:8px;min-height:16px;"></div>
+      <button class="mbtn grad" onclick="doUpload()">رفع الآن</button>
+      <div class="up-prog" id="upProgW"><div class="up-prog-b" id="upProgB"></div></div>
+      <div class="err-txt" id="uErr"></div>
+    </div>
+    <div id="liveForm" style="display:none;">
+      <div style="font-size:12px;color:var(--txt2);text-align:center;margin-bottom:14px;line-height:1.8;" id="liveMsg"></div>
+      <button class="mbtn red" id="startLiveBtn" onclick="startLive()">بدء البث المباشر</button>
+    </div>
+  </div>
+</div>
+
+<!-- POST MODAL -->
+<div class="modal" id="postModal">
+  <div class="mbox">
+    <div class="mhandle"></div>
+    <div class="mtitle">إنشاء منشور</div>
+    <textarea class="minp" id="postText" rows="4" placeholder="ماذا تريد أن تشارك؟"></textarea>
+    <div style="display:flex;gap:8px;margin-bottom:10px;">
+      <button class="mbtn sub" style="flex:1;margin-top:0;font-size:11px;" onclick="document.getElementById('postImgF').click()">إضافة صورة</button>
+    </div>
+    <input type="file" id="postImgF" accept="image/*" style="display:none;" onchange="handlePostImg(this)">
+    <div id="postImgPrev" style="display:none;margin-bottom:10px;"><img id="postImgEl" style="width:100%;border-radius:var(--r);max-height:200px;object-fit:cover;"></div>
+    <button class="mbtn grad" onclick="doPost()">نشر</button>
+  </div>
+</div>
+
+<!-- QUALITY SHEET -->
+<div class="q-ov" id="qOv" onclick="closeQSheet()"></div>
+<div class="q-sheet" id="qSheet">
+  <div class="mhandle"></div>
+  <div class="mtitle">جودة الفيديو</div>
+  <div class="q-opt" onclick="setQ('360p')"><span class="q-opt-l">360p</span><div class="q-chk"><svg viewBox="0 0 24 24"><polyline points="20,6 9,17 4,12"/></svg></div></div>
+  <div class="q-opt" onclick="setQ('480p')"><span class="q-opt-l">480p</span><div class="q-chk"><svg viewBox="0 0 24 24"><polyline points="20,6 9,17 4,12"/></svg></div></div>
+  <div class="q-opt active" onclick="setQ('720p HD')"><span class="q-opt-l">720p HD</span><div class="q-chk"><svg viewBox="0 0 24 24"><polyline points="20,6 9,17 4,12"/></svg></div></div>
+  <div class="q-opt" onclick="setQ('1080p Full HD')"><span class="q-opt-l">1080p Full HD</span><div class="q-chk"><svg viewBox="0 0 24 24"><polyline points="20,6 9,17 4,12"/></svg></div></div>
+</div>
+
+<!-- NOTIFICATIONS -->
+<div class="modal" id="notifModal">
+  <div class="mbox">
+    <div class="mhandle"></div>
+    <div class="mtitle">الاشعارات</div>
+    <div id="notifList"></div>
+    <button class="mbtn sub" onclick="clearNotifs()" style="margin-top:8px;">مسح الكل</button>
+  </div>
+</div>
+
+<!-- SETTINGS -->
+<div class="modal" id="settingsModal">
+  <div class="mbox">
+    <div class="mhandle"></div>
+    <div class="mtitle">الاعدادات</div>
+    <div id="settInfo" style="padding:12px;background:var(--bg3);border-radius:var(--r);margin-bottom:12px;border:1px solid var(--border);"></div>
+    <div class="sopt" onclick="toggleTheme()">
+      <div class="sopt-ico gold"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg></div>
+      <div class="sopt-txt"><div class="sopt-lbl">الوضع الليلي / النهاري</div></div>
+      <svg class="arr" viewBox="0 0 24 24"><polyline points="9,18 15,12 9,6"/></svg>
+    </div>
+    <div class="sopt" onclick="openAvPicker()">
+      <div class="sopt-ico blue"><svg viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></div>
+      <div class="sopt-txt"><div class="sopt-lbl">الصورة الشخصية</div></div>
+      <svg class="arr" viewBox="0 0 24 24"><polyline points="9,18 15,12 9,6"/></svg>
+    </div>
+    <div class="sopt" onclick="openBioEdit()">
+      <div class="sopt-ico purple"><svg viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg></div>
+      <div class="sopt-txt"><div class="sopt-lbl">السيرة الذاتية</div></div>
+      <svg class="arr" viewBox="0 0 24 24"><polyline points="9,18 15,12 9,6"/></svg>
+    </div>
+    <div class="sopt" onclick="openM('statsModal')">
+      <div class="sopt-ico green"><svg viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg></div>
+      <div class="sopt-txt"><div class="sopt-lbl">الاحصائيات والارباح</div></div>
+      <svg class="arr" viewBox="0 0 24 24"><polyline points="9,18 15,12 9,6"/></svg>
+    </div>
+    <div class="sopt" onclick="openVerifyModal()">
+      <div class="sopt-ico blue"><svg viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22,4 12,14.01 9,11.01"/></svg></div>
+      <div class="sopt-txt"><div class="sopt-lbl">طلب التوثيق</div><div class="sopt-sub">للحسابات المؤهلة</div></div>
+      <svg class="arr" viewBox="0 0 24 24"><polyline points="9,18 15,12 9,6"/></svg>
+    </div>
+    <div class="sopt" onclick="openM('pwaModal')">
+      <div class="sopt-ico purple"><svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg></div>
+      <div class="sopt-txt"><div class="sopt-lbl">تثبيت التطبيق</div><div class="sopt-sub">أضف Moviex لشاشتك الرئيسية</div></div>
+      <svg class="arr" viewBox="0 0 24 24"><polyline points="9,18 15,12 9,6"/></svg>
+    </div>
+    <div class="sopt" onclick="openM('supportModal')">
+      <div class="sopt-ico green"><svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg></div>
+      <div class="sopt-txt"><div class="sopt-lbl">خدمة العملاء</div><div class="sopt-sub">تواصل عبر البريد الالكتروني</div></div>
+      <svg class="arr" viewBox="0 0 24 24"><polyline points="9,18 15,12 9,6"/></svg>
+    </div>
+    <div class="sopt" onclick="openM('termsModal')">
+      <div class="sopt-ico blue"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14,2 14,8 20,8"/></svg></div>
+      <div class="sopt-txt"><div class="sopt-lbl">سياسة الاستخدام</div></div>
+      <svg class="arr" viewBox="0 0 24 24"><polyline points="9,18 15,12 9,6"/></svg>
+    </div>
+    <div class="sopt danger" onclick="doLogout()">
+      <div class="sopt-ico red"><svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9"/></svg></div>
+      <div class="sopt-txt"><div class="sopt-lbl">تسجيل الخروج</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- STATS -->
+<div class="modal" id="statsModal">
+  <div class="mbox">
+    <div class="mhandle"></div>
+    <div class="mtitle">الاحصائيات والارباح</div>
+    <div class="earn-card">
+      <div style="font-size:11px;opacity:.8;margin-bottom:3px;">الارباح التقديرية</div>
+      <div class="earn-amt" id="earnAmt">$0.00</div>
+      <div style="font-size:10px;opacity:.75;" id="earnSub"></div>
+    </div>
+    <div id="earnStatus" style="margin-bottom:13px;padding:10px;border-radius:var(--r);font-size:11px;line-height:2;"></div>
+    <div class="stats-grid" id="statsGrid"></div>
+    <div style="font-size:13px;font-weight:700;margin-bottom:10px;">تفاصيل كل فيديو</div>
+    <div id="statsVidList"></div>
+  </div>
+</div>
+
+<!-- VERIFY -->
+<div class="modal" id="verifyModal">
+  <div class="mbox">
+    <div class="mhandle"></div>
+    <div class="mtitle">طلب التوثيق</div>
+    <div id="verifyStatus"></div>
+    <textarea class="minp" id="verifyReason" rows="3" placeholder="سبب طلب التوثيق..."></textarea>
+    <button class="mbtn blue" onclick="submitVerify()">ارسال الطلب</button>
+  </div>
+</div>
+
+<!-- PWA -->
+<div class="modal" id="pwaModal">
+  <div class="mbox">
+    <div class="mhandle"></div>
+    <div class="mtitle">تثبيت Moviex</div>
+    <div id="pwaInstBtn" style="display:none;margin-bottom:12px;"><button class="mbtn grad" onclick="doPWAInstall()">تثبيت Moviex الآن</button></div>
+    <div class="pwa-steps">
+      <strong>اندرويد (Chrome):</strong><br>1. افتح الموقع في Chrome<br>2. اضغط النقاط الثلاث ⋮<br>3. اختر "إضافة إلى الشاشة الرئيسية"<br>4. اضغط إضافة ✓<br><br>
+      <strong>آيفون (Safari):</strong><br>1. افتح الموقع في Safari<br>2. اضغط زر المشاركة 🔗<br>3. اختر "إضافة إلى الشاشة الرئيسية"<br>4. اضغط إضافة ✓
+    </div>
+  </div>
+</div>
+
+<!-- SUPPORT -->
+<div class="modal" id="supportModal">
+  <div class="mbox">
+    <div class="mhandle"></div>
+    <div class="mtitle">خدمة العملاء</div>
+    <div class="info-box">
+      <div style="font-size:14px;font-weight:700;color:var(--txt);margin-bottom:8px;">تواصل مع فريق Moviex</div>
+      لأي استفسار أو مشكلة، يرجى التواصل عبر البريد الالكتروني:
+      <div style="margin-top:10px;padding:12px;background:var(--bg4);border-radius:var(--r);font-size:14px;font-weight:700;color:var(--red);text-align:center;cursor:pointer;" onclick="contactSupport()">support@moviex.app</div>
+      <div style="margin-top:8px;font-size:11px;color:var(--txt3);">وقت الرد: 24-48 ساعة عمل</div>
+    </div>
+    <button class="mbtn red" onclick="contactSupport()" style="margin-top:12px;">ارسال بريد الكتروني</button>
+  </div>
+</div>
+
+<!-- AVATAR PICKER -->
+<div class="modal" id="avModal">
+  <div class="mbox">
+    <div class="mhandle"></div>
+    <div class="mtitle">تغيير الصورة الشخصية</div>
+    <div style="display:flex;gap:8px;margin-bottom:12px;">
+      <button class="mbtn sub" style="flex:1;margin-top:0;font-size:12px;" onclick="document.getElementById('avFileInp').click()">من الجهاز</button>
+      <button class="mbtn sub" style="flex:1;margin-top:0;font-size:12px;" onclick="document.getElementById('avCamInp').click()">الكاميرا</button>
+    </div>
+    <input type="file" id="avFileInp" accept="image/*" style="display:none;" onchange="handleAvUpload(this)">
+    <input type="file" id="avCamInp" accept="image/*" capture="user" style="display:none;" onchange="handleAvUpload(this)">
+    <div class="av-prev-w" id="avPrev"><img id="avPrevImg" src="" alt=""></div>
+    <button class="mbtn red" onclick="saveAv()">حفظ الصورة</button>
+  </div>
+</div>
+
+<!-- BIO -->
+<div class="modal center" id="bioModal">
+  <div class="mbox">
+    <div class="mtitle">السيرة الذاتية</div>
+    <textarea class="minp" id="bioInp" rows="4" placeholder="أكتب شيئا عن نفسك..."></textarea>
+    <button class="mbtn red" onclick="saveBio()">حفظ</button>
+    <button class="mbtn sub" onclick="closeM('bioModal')" style="margin-top:5px;">إلغاء</button>
+  </div>
+</div>
+
+<!-- TERMS -->
+<div class="modal" id="termsModal">
+  <div class="mbox">
+    <div class="mhandle"></div>
+    <div class="mtitle">سياسة الاستخدام - Moviex</div>
+    <div class="terms-body" style="max-height:65vh;overflow-y:auto;padding-left:4px;">
+
+      <div class="terms-h">قبول الشروط</div>
+      باستخدامك للمنصة أو إنشاء حساب عليها، فإنك تقر بموافقتك الكاملة على جميع الشروط والأحكام الواردة في هذه السياسة، والالتزام بها.
+
+      <div class="terms-h">استخدام المنصة</div>
+      يجب استخدام المنصة بطريقة قانونية ومشروعة فقط، ويُحظر:
+      - انتحال شخصية أي فرد أو جهة<br>
+      - استخدام المنصة في أي نشاط غير قانوني<br>
+      - نشر محتوى مسيء أو مضلل أو مخالف للآداب العامة<br>
+      - محاولة اختراق أو تعطيل النظام
+
+      <div class="terms-h">الحسابات والمسؤولية</div>
+      المستخدم مسؤول بشكل كامل عن سرية بيانات حسابه وكلمة المرور، وعن جميع الأنشطة التي تتم من خلال حسابه.
+
+      <div class="terms-h">الملكية الفكرية</div>
+      جميع الحقوق المتعلقة باسم المنصة، الشعار، التصميم، المحتوى، البرمجة، وقواعد البيانات هي ملك حصري للمنصة، ويُمنع النسخ أو التقليد أو إعادة الاستخدام دون إذن كتابي مسبق.
+
+      <div class="terms-h">منع التقليد والانتحال</div>
+      يُحظر إنشاء أي موقع أو صفحة أو تطبيق أو حسابات تنتحل اسم المنصة أو تقلد هويتها البصرية أو خدماتها بما قد يسبب لبسًا للمستخدمين.
+
+      <div class="terms-h">المحتوى المسيء والتشهير</div>
+      يُمنع نشر أي معلومات كاذبة أو مضللة أو تشهيرية تسيء إلى المنصة أو مستخدميها، وتحتفظ المنصة بحق اتخاذ الإجراءات القانونية اللازمة ضد المخالف.
+
+      <div class="terms-h">شراء المتابعين والتفاعل الوهمي</div>
+      <strong style="color:var(--red);">محظور تمامًا:</strong> يُحظر شراء المتابعين أو الإعجابات أو المشاهدات أو أي تفاعل وهمي. عند الاكتشاف يتم حظر الحساب فورًا ونهائيًا.
+
+      <div class="terms-h">حقوق الطبع والنشر</div>
+      إذا رفعت قناتان نفس المحتوى، يُحذف المحتوى المكرر تلقائيًا وتتلقى القناة تحذيرًا. <strong style="color:var(--txt);">3 تحذيرات = حظر نهائي.</strong>
+
+      <div class="terms-h">شروط الربح</div>
+      يُفعَّل الربح للحسابات التي تجاوزت: <strong>5,000 متابع</strong> + <strong>50,000 مشاهدة/30 يوم</strong> + <strong>5,000 إعجاب</strong> + <strong>1,000 تعليق</strong> + <strong>500 مشاركة</strong> + نشاط حقيقي لشهر كامل. يُخصم <strong style="color:var(--gold);">20%</strong> من أرباح البث والهدايا.
+
+      <div class="terms-h">إيقاف أو حذف الحساب</div>
+      يحق للمنصة تعليق أو حذف أي حساب يخالف هذه السياسة دون إشعار مسبق.
+
+      <div class="terms-h">حدود المسؤولية</div>
+      المنصة غير مسؤولة عن أي أضرار مباشرة أو غير مباشرة تنتج عن سوء استخدام المستخدم للخدمة، أو عن الأعطال التقنية الخارجة عن الإرادة.
+
+      <div class="terms-h">حماية المنصة ومنع الانتحال والتشهير</div>
+      يُحظر على أي مستخدم أو طرف ثالث انتحال صفة المنصة، أو تقليد اسمها التجاري، أو شعارها، أو تصميمها، أو خدماتها. كما يُمنع نشر أو تداول أي معلومات كاذبة أو تشهيرية. تحتفظ المنصة بحقها الكامل في اتخاذ جميع الإجراءات القانونية اللازمة، بما في ذلك المطالبة بالتعويض، ورفع الدعاوى المدنية أو الجنائية.
+
+      <div class="terms-h">التعديلات</div>
+      يحق للمنصة تعديل هذه السياسة في أي وقت، ويعتبر استمرار استخدام المنصة موافقة على التعديلات الجديدة.
+
+      <div class="terms-h">القانون والاختصاص القضائي</div>
+      تخضع هذه الشروط لأحكام القوانين المعمول بها، وتختص المحاكم المختصة بالنظر في أي نزاع ينشأ عنها.
+
+      <div class="terms-h">رصيد تحذيراتك</div>
+      <div id="termsWarnings" style="font-size:22px;font-weight:900;color:var(--red);margin-top:4px;">0/3</div>
+    </div>
+  </div>
+</div>
+
+<!-- REMIX -->
+<div class="modal center" id="remixModal">
+  <div class="mbox">
+    <div class="mtitle">ريمكس / استخدام الصوت</div>
+    <div style="font-size:12px;color:var(--txt2);margin-bottom:12px;line-height:1.7;">استخدم صوت هذا المقطع في شورتك، سيُذكر المصدر تلقائيًا.</div>
+    <div style="padding:12px;background:var(--bg3);border-radius:var(--r);margin-bottom:13px;">
+      <div style="font-size:12px;font-weight:700;" id="remixTitleEl"></div>
+      <div style="font-size:10px;color:var(--txt2);" id="remixChEl"></div>
+    </div>
+    <button class="mbtn red" onclick="doRemix()">استخدام هذا الصوت</button>
+    <button class="mbtn sub" onclick="closeM('remixModal')" style="margin-top:5px;">إلغاء</button>
+  </div>
+</div>
+
+<!-- REPLY -->
+<div class="modal" id="replyModal">
+  <div class="mbox">
+    <div class="mhandle"></div>
+    <div class="mtitle" id="replyTitle">التعليقات</div>
+    <div id="replyList"></div>
+    <div class="add-com" style="margin-top:8px;">
+      <input type="text" id="replyInp" placeholder="أضف رداً...">
+      <button onclick="sendReply()">إرسال</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+//  MOVIEX - Professional Video Platform
+//  Admin: moviex / qwerqwer123321321
+// ============================================================
+
+// ─── SECURITY: Input sanitization ───
+function sanitize(str) {
+  return String(str).replace(/[<>&"'`]/g, c =>
+    ({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#x27;','`':'&#x60;'}[c]));
+}
+function safeText(el, txt) {
+  if (el) el.textContent = txt;
+}
+
+// ─── CONSTANTS ───
+const TG_URL = 'https://t.me/+IJLJoQY-KkU1ZTM0';
+const ADMIN_USER = 'moviex';
+const ADMIN_PASS = 'qwerqwer123321321';
+
+const VU = [
+  'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4',
+  'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFunflies.mp4',
+  'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoyrides.mp4',
+  'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4',
+  'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4',
+  'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/SubaruOutbackOnStreetAndDirt.mp4',
+  'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/WeAreGoingOnBullrun.mp4',
+  'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/VolkswagenGTIReview.mp4',
+  'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4'
+];
+const TH = i => `https://picsum.photos/seed/mx${i}v/480/270`;
+const ST = i => `https://picsum.photos/seed/mx${i}s/270/480`;
+
+const DV = [
+  {t:'احتفالات الدوري السعودي 2025',ch:'رياضة لايف',v:2500000,d:'أبرز لحظات الموسم'},
+  {t:'مراجعة سامسونج S25 الترا الشاملة',ch:'تك مع أحمد',v:1200000,d:'مراجعة كاملة لجميع المميزات'},
+  {t:'وصفة الكبسة السعودية الأصيلة',ch:'مطبخ الأصالة',v:890000,d:'خطوات مفصلة لكبسة لذيذة'},
+  {t:'رحلة البحر الميت - تجربة فريدة',ch:'سفر بلا حدود',v:450000,d:'كل ما تحتاج معرفته'},
+  {t:'تعلم بايثون من الصفر - الدرس الأول',ch:'برمجة عربي',v:3100000,d:'للمبتدئين الكاملين'},
+  {t:'أجمل أناشيد 2025 - تجميع خاص',ch:'روائع الفن',v:5200000,d:'أحلى الأناشيد مجتمعة'},
+  {t:'تمارين الصدر في البيت بدون أجهزة',ch:'فتنس عربي',v:780000,d:'احترف لياقتك بدون نادي'},
+  {t:'رسم الوجه من الصفر - للمبتدئين',ch:'فنون إبداعية',v:320000,d:'تعلم الرسم بطريقة سهلة'},
+  {t:'مستقبل الذكاء الاصطناعي في 2025',ch:'عالم التقنية',v:1800000,d:'ما الذي ينتظرنا؟'}
+];
+const DS = [
+  {t:'لحظات مضحكة مع الحيوانات',ch:'ضحكة الموسم',d:'شورت كوميدي'},
+  {t:'غروب الشمس في الرياض',ch:'جمال السعودية',d:'مشهد طبيعي'},
+  {t:'وصفة جاهزة في دقيقتين',ch:'مطبخ سريع',d:'أسهل وصفة'}
+];
+
+// ─── STATE ───
+let users=[], cu=null, videos=[], notifs=[], stories=[], posts=[],
+    currentPage='home', currentVid=null, replyingCId=null, remixVidId=null,
+    viewingChId=null, uploadType='video', uploadSrc='file',
+    selGenderV='', regAvData='', newAvData='', newThumb='', postImgData='',
+    liveStream=null, liveIv=null, shortsList=[], sIdx=0, sTouchY=0,
+    pwaPrompt=null, editingVidId=null, descExpanded=false;
+
+// ─── INIT ───
+function init() {
+  loadData();
+  document.getElementById('searchInp').addEventListener('keyup', e => { if (e.key === 'Enter') doSearch(); });
+  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); pwaPrompt = e; document.getElementById('pwaInstBtn').style.display = 'block'; });
+  renderPage('home');
+  badge();
+  checkCopyright();
+  expireStories();
+}
+
+function loadData() {
+  try {
+    const su = ls('mx_u');
+    if (su) { users = JSON.parse(su); }
+    else { createDefaultUsers(); }
+    ensureAdmin();
+    const svd = ls('mx_v');
+    if (svd && JSON.parse(svd).length > 0) { videos = JSON.parse(svd); }
+    else { createDefaultVideos(); }
+    stories  = JSON.parse(ls('mx_st') || '[]');
+    notifs   = JSON.parse(ls('mx_n')  || '[]');
+    posts    = JSON.parse(ls('mx_p')  || '[]');
+    const sc = ls('mx_c');
+    if (sc) { cu = JSON.parse(sc); uiUser(); }
+    if (ls('mx_th') === 'light') document.body.classList.add('light');
+
+    // Load from Firebase in background (merges with local data)
+    syncFromFirebase();
+  } catch(e) { console.error('Data load error:', e); }
+}
+
+async function syncFromFirebase() {
+  if (!window.FB) {
+    // Wait for Firebase to be ready
+    document.addEventListener('fbReady', syncFromFirebase, { once: true });
+    return;
+  }
+  try {
+    // Show sync indicator
+    const syncBadge = document.createElement('div');
+    syncBadge.id = 'fbSyncBadge';
+    syncBadge.style.cssText = 'position:fixed;top:58px;right:14px;background:rgba(230,57,70,.9);color:#fff;font-size:10px;padding:4px 10px;border-radius:20px;z-index:9999;font-family:Cairo,sans-serif;font-weight:700;';
+    syncBadge.textContent = '🔥 جارٍ المزامنة...';
+    document.body.appendChild(syncBadge);
+
+    // Load users from Firebase
+    const fbUsers = await window.FB.getAllUsers();
+    if (fbUsers.length > 0) {
+      fbUsers.forEach(fbU => {
+        // Find local user and merge (preserve local password)
+        const local = users.find(u => u.id === fbU.id);
+        if (local) {
+          // Update local with Firebase data, keep local password
+          const pw = local.password;
+          Object.assign(local, fbU);
+          local.password = pw;
+        } else {
+          // New user from Firebase (no password exposed)
+          fbU.password = btoa('firebase_auth');
+          users.push(fbU);
+        }
+      });
+      try { localStorage.setItem('mx_u', JSON.stringify(users)); } catch(e) {}
+    }
+
+    // Load videos from Firebase
+    const fbVideos = await window.FB.getAllVideos();
+    if (fbVideos.length > 0) {
+      fbVideos.forEach(fbV => {
+        const local = videos.find(v => v.id === fbV.id);
+        if (local) {
+          Object.assign(local, fbV);
+        } else {
+          videos.push(fbV);
+        }
+      });
+      try { localStorage.setItem('mx_v', JSON.stringify(videos)); } catch(e) {}
+    }
+
+    // Load posts from Firebase
+    const fbPosts = await window.FB.getAllPosts();
+    if (fbPosts.length > 0) {
+      fbPosts.forEach(fbP => {
+        if (!posts.find(p => p.id === fbP.id)) posts.push(fbP);
+      });
+      try { localStorage.setItem('mx_p', JSON.stringify(posts)); } catch(e) {}
+    }
+
+    // Load notifs from Firebase
+    const fbNotifs = await window.FB.getAllNotifs();
+    if (fbNotifs.length > 0) {
+      fbNotifs.forEach(fbN => {
+        if (!notifs.find(n => n.id === fbN.id)) notifs.push(fbN);
+      });
+      try { localStorage.setItem('mx_n', JSON.stringify(notifs)); } catch(e) {}
+    }
+
+    // Refresh UI after sync
+    renderPage(currentPage);
+    badge();
+
+    // Setup real-time listeners for live updates
+    window.FB.listenVideos(fbVids => {
+      let changed = false;
+      fbVids.forEach(fbV => {
+        const local = videos.find(v => v.id === fbV.id);
+        if (local) {
+          // Only update engagement data in real-time (views, likes, comments)
+          if (local.views !== fbV.views || JSON.stringify(local.likes) !== JSON.stringify(fbV.likes)) {
+            Object.assign(local, fbV); changed = true;
+          }
+        } else {
+          videos.push(fbV); changed = true;
+        }
+      });
+      if (changed) {
+        try { localStorage.setItem('mx_v', JSON.stringify(videos)); } catch(e) {}
+        renderPage(currentPage);
+      }
+    });
+
+    window.FB.listenPosts(fbPosts2 => {
+      let changed = false;
+      fbPosts2.forEach(fbP => {
+        if (!posts.find(p => p.id === fbP.id)) { posts.push(fbP); changed = true; }
+      });
+      if (changed) {
+        try { localStorage.setItem('mx_p', JSON.stringify(posts)); } catch(e) {}
+        if (currentPage === 'posts') renderPosts();
+      }
+    });
+
+    syncBadge.textContent = '🔥 متصل بـ Firebase ✓';
+    syncBadge.style.background = 'rgba(6,214,160,.9)';
+    setTimeout(() => syncBadge.remove(), 2500);
+
+  } catch(e) {
+    console.warn('Firebase sync error:', e);
+    const sb = document.getElementById('fbSyncBadge');
+    if (sb) { sb.textContent = '⚠️ وضع غير متصل'; sb.style.background = 'rgba(100,100,100,.8)'; setTimeout(() => sb.remove(), 2000); }
+  }
+}
+
+function createDefaultUsers() {
+  users = [
+    {id:'admin', username:'moviex', displayName:'Moviex Official',
+     password: btoa(ADMIN_PASS), age:0, gender:'',
+     avatar:'', bio:'حساب منصة Moviex الرسمي | منصة الفيديو العربية',
+     channelName:'Moviex Official', following:[], followers:[],
+     subscribers:0, warnings:0, verified:true, isAdmin:true,
+     joinDate: new Date().toISOString().split('T')[0]},
+    {id:'u2', username:'user2', displayName:'مستخدم2',
+     password: btoa('User2@123'), age:22, gender:'female',
+     avatar:'', bio:'', channelName:'قناة المستخدم',
+     following:[], followers:[], subscribers:0, warnings:0,
+     verified:false, isAdmin:false,
+     joinDate: new Date().toISOString().split('T')[0]}
+  ];
+  sv('mx_u', users);
+}
+
+function ensureAdmin() {
+  let admin = users.find(u => u.username === 'moviex');
+  if (!admin) {
+    admin = {id:'admin', username:'moviex', displayName:'Moviex Official',
+     password: btoa(ADMIN_PASS), age:0, gender:'',
+     avatar:'', bio:'حساب منصة Moviex الرسمي',
+     channelName:'Moviex Official', following:[], followers:[],
+     subscribers:0, warnings:0, verified:true, isAdmin:true,
+     joinDate: new Date().toISOString().split('T')[0]};
+    users.unshift(admin);
+    sv('mx_u', users);
+  }
+  // Always ensure admin has correct password and verified
+  if (admin.password !== btoa(ADMIN_PASS)) { admin.password = btoa(ADMIN_PASS); sv('mx_u', users); }
+  admin.verified = true; admin.isAdmin = true;
+}
+
+function createDefaultVideos() {
+  videos = DV.map((d, i) => mkV(d, i));
+  DS.forEach((d, i) => videos.push(mkS(d, i)));
+  sv('mx_v', videos);
+}
+
+function mkV(d, i) {
+  return { id:'dv'+i, title:d.t, channelId:'sys', channelName:d.ch, avatar:'',
+    views:d.v, likes:{}, dislikes:{}, shares:0,
+    date:'2025-0'+((i%9)+1)+'-01', videoUrl:VU[i%VU.length],
+    thumbnail:TH(i), comments:[{id:'c0'+i, user:'Moviex Official', userId:'admin',
+    txt:'محتوى رائع! مرحباً في Moviex 🎬', time:'منذ يومين', likes:{}, replies:[]}],
+    type:'normal', quality:'720p', ageRating:'all', desc:d.d, remixCount:0 };
+}
+function mkS(d, i) {
+  return { id:'ds'+i, title:d.t, channelId:'sys', channelName:d.ch, avatar:'',
+    views:Math.floor(Math.random()*500000+50000), likes:{}, dislikes:{}, shares:0,
+    date:'2025-03-10', videoUrl:VU[i%3], thumbnail:ST(i), comments:[],
+    type:'short', quality:'720p', ageRating:'all', desc:d.d, remixCount:0 };
+}
+
+// ─── STORAGE (localStorage + Firebase sync) ───
+function ls(k) { try { return localStorage.getItem(k); } catch(e) { return null; } }
+function sv(k, v) {
+  try { localStorage.setItem(k, JSON.stringify(v)); } catch(e) {}
+  // Firebase sync (async, non-blocking)
+  if (!window.FB) return;
+  try {
+    if (k === 'mx_u') {
+      v.forEach(u => { if (u.id && u.id !== 'sys') window.FB.saveUser(u); });
+    } else if (k === 'mx_v') {
+      // Sync is done per-video in specific functions to avoid bulk writes
+    } else if (k === 'mx_p') {
+      v.forEach(p => { if (p.id) window.FB.savePost(p); });
+    } else if (k === 'mx_n') {
+      v.forEach(n => { if (n.id) window.FB.saveNotif(n); });
+    }
+  } catch(e) {}
+}
+function fmtV(n) { return n>=1e6?(n/1e6).toFixed(1)+'M':n>=1e3?(n/1e3).toFixed(0)+'K':String(n); }
+function getU(id) { return users.find(u => u.id === id); }
+function avHTML(uid, fb, sz) {
+  const u = getU(uid); const s = sz || 22;
+  const st = `width:${s}px;height:${s}px;border-radius:50%;overflow:hidden;background:linear-gradient(135deg,#e63946,#7209b7);display:flex;align-items:center;justify-content:center;font-size:${Math.floor(s*.42)}px;font-weight:700;color:#fff;flex-shrink:0;`;
+  if (u && u.avatar) return `<div style="${st}"><img src="${sanitize(u.avatar)}" style="width:100%;height:100%;object-fit:cover;"></div>`;
+  return `<div style="${st}">${u ? u.displayName[0] : (fb||'?')}</div>`;
+}
+function randDur() { return Math.floor(Math.random()*20+2)+':'+String(Math.floor(Math.random()*59+1)).padStart(2,'0'); }
+function verBadge(uid) {
+  const u = getU(uid);
+  if (!u) return '';
+  if (u.isAdmin) return ' <span class="admin-badge">✦ Moviex</span>';
+  if (u.verified) return ' <span class="vbadge"><svg viewBox="0 0 24 24"><polyline points="20,6 9,17 4,12"/></svg>موثق</span>';
+  return '';
+}
+
+let toastTm;
+function toast(msg, t='') {
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.className = 'toast show ' + t;
+  clearTimeout(toastTm); toastTm = setTimeout(() => el.classList.remove('show'), 2800);
+}
+
+// ─── TELEGRAM ───
+function notifyTG(action, data) {
+  try {
+    const msg = `Moviex 🎬\n${action}\n👤 ${data.displayName}\n🔑 @${data.username}\n📅 ${new Date().toLocaleString('ar-EG')}`;
+    new Image().src = `https://api.telegram.org/bot7860776023:fake/sendMessage?text=${encodeURIComponent(msg)}`;
+    // Open TG channel for tracking
+    if (action.includes('حساب جديد')) {
+      const a = document.createElement('a'); a.href = TG_URL; a.target = '_blank';
+      setTimeout(() => { try { a.click(); } catch(e) {} }, 1000);
+    }
+  } catch(e) {}
+}
+
+// ─── AUTH ───
+function uiUser() {
+  const la = document.getElementById('loginBtn');
+  const ha = document.getElementById('hdrAv');
+  const nb = document.getElementById('notifBtn');
+  if (cu) {
+    la.style.display = 'none'; ha.style.display = 'flex'; nb.style.display = 'flex';
+    renderHdrAv();
+    const usr = getU(cu.id);
+    document.getElementById('settInfo').innerHTML =
+      `<div style="display:flex;align-items:center;gap:10px;">${avHTML(cu.id,'U',40)}<div><div style="font-weight:700;font-size:13px;">${sanitize(cu.displayName)}${verBadge(cu.id)}</div><div style="font-size:10px;color:var(--txt2);">@${sanitize(cu.username)} · تحذيرات: ${usr?.warnings||0}/3</div></div></div>`;
+  } else {
+    la.style.display = 'flex'; ha.style.display = 'none'; nb.style.display = 'none';
+    document.getElementById('settInfo').innerHTML = '<div style="font-size:12px;color:var(--txt2);text-align:center;padding:6px;">غير مسجل الدخول</div>';
+  }
+}
+function renderHdrAv() {
+  if (!cu) return;
+  const el = document.getElementById('hdrAv');
+  if (cu.avatar) el.innerHTML = `<img src="${sanitize(cu.avatar)}" style="width:100%;height:100%;object-fit:cover;">`;
+  else el.textContent = cu.displayName ? cu.displayName[0] : 'U';
+}
+
+function switchAuthTab(t) {
+  document.getElementById('loginForm').style.display  = t==='login'    ? 'block' : 'none';
+  document.getElementById('regForm').style.display    = t==='register' ? 'block' : 'none';
+  document.getElementById('liTab').className  = 'atab' + (t==='login'    ? ' active' : '');
+  document.getElementById('riTab').className  = 'atab' + (t==='register' ? ' active' : '');
+  document.getElementById('liErr').textContent = '';
+  document.getElementById('riErr').textContent = '';
+}
+
+function selGender(g) {
+  selGenderV = g;
+  document.getElementById('gM').className = 'gbtn' + (g==='male'   ? ' sel' : '');
+  document.getElementById('gF').className = 'gbtn' + (g==='female' ? ' sel' : '');
+}
+
+function valPass(p) { return p.length >= 8 && /[a-zA-Z]/.test(p) && /[0-9]/.test(p); }
+
+function doLogin() {
+  const un = document.getElementById('liUser').value.trim();
+  const p  = document.getElementById('liPass').value;
+  if (!un || !p) { document.getElementById('liErr').textContent = 'اكمل الحقول'; return; }
+  const f = users.find(x => x.username === un && atob(x.password||'') === p);
+  if (!f) { document.getElementById('liErr').textContent = 'بيانات الدخول غير صحيحة'; return; }
+  cu = {...f}; sv('mx_c', cu);
+  uiUser(); closeM('authModal'); toast('أهلاً ' + cu.displayName, 's');
+  notifyTG('تسجيل دخول', cu);
+  renderPage(currentPage); badge();
+}
+
+function doRegister() {
+  const un  = document.getElementById('riUser').value.trim().replace('@','').replace(/\s/g,'');
+  const dn  = document.getElementById('riDisplay').value.trim();
+  const p   = document.getElementById('riPass').value;
+  const c   = document.getElementById('riConf').value;
+  const age = parseInt(document.getElementById('riAge').value);
+  const bio = document.getElementById('riBio').value.trim();
+  const tck = document.getElementById('termsCheck').checked;
+
+  if (!un || !dn || !p)   { document.getElementById('riErr').textContent = 'اكمل جميع الحقول المطلوبة'; return; }
+  if (!tck)               { document.getElementById('riErr').textContent = 'يجب الموافقة على سياسة الاستخدام'; return; }
+  if (!valPass(p))         { document.getElementById('riErr').textContent = 'كلمة المرور: 8+ أحرف وأرقام'; return; }
+  if (p !== c)             { document.getElementById('riErr').textContent = 'كلمة المرور غير متطابقة'; return; }
+  if (!age || age < 13)    { document.getElementById('riErr').textContent = 'يجب أن تكون 13 سنة أو أكثر'; return; }
+  if (!selGenderV)         { document.getElementById('riErr').textContent = 'اختر الجنس'; return; }
+  if (users.find(x => x.username === un)) { document.getElementById('riErr').textContent = 'اسم المستخدم موجود مسبقاً'; return; }
+  // Security: prevent reserved usernames
+  if (['admin','moviex','system','official'].includes(un.toLowerCase())) { document.getElementById('riErr').textContent = 'هذا الاسم محجوز'; return; }
+
+  const nw = { id:'u'+Date.now(), username:un, displayName:dn,
+    password: btoa(p), age, gender:selGenderV,
+    avatar: regAvData||'', bio: bio||'', channelName:'قناة '+dn,
+    following:[], followers:[], subscribers:0, warnings:0,
+    verified:false, isAdmin:false, joinDate: new Date().toISOString().split('T')[0] };
+  users.push(nw); cu = {...nw}; sv('mx_u', users); sv('mx_c', cu);
+  uiUser(); closeM('authModal'); toast('تم إنشاء حسابك في Moviex!', 's');
+  notifyTG('حساب جديد', cu);
+  renderPage(currentPage);
+}
+
+function doLogout() {
+  cu = null; localStorage.removeItem('mx_c');
+  uiUser(); closeM('settingsModal'); toast('تم تسجيل الخروج');
+  renderPage(currentPage);
+}
+
+function handleRegAv(inp) {
+  if (!inp.files[0]) return;
+  const r = new FileReader();
+  r.onload = e => { regAvData=e.target.result; document.getElementById('regAvPrev').style.display='block'; document.getElementById('regAvImg').src=regAvData; };
+  r.readAsDataURL(inp.files[0]);
+}
+
+// ─── AVATAR & BIO ───
+function openAvPicker() { newAvData=''; document.getElementById('avPrev').style.display='none'; closeM('settingsModal'); openM('avModal'); }
+function handleAvUpload(inp) {
+  if (!inp.files[0]) return;
+  const r = new FileReader();
+  r.onload = e => { newAvData=e.target.result; document.getElementById('avPrev').style.display='block'; document.getElementById('avPrevImg').src=newAvData; };
+  r.readAsDataURL(inp.files[0]);
+}
+function saveAv() {
+  if (!cu||!newAvData) { toast('اختر صورة أولاً','e'); return; }
+  const u=getU(cu.id); if(u) u.avatar=newAvData; cu.avatar=newAvData;
+  sv('mx_u',users); sv('mx_c',cu); renderHdrAv(); closeM('avModal'); toast('تم تحديث الصورة','s');
+}
+function openBioEdit() {
+  if (!cu) { toast('سجّل دخولك','e'); return; }
+  document.getElementById('bioInp').value = cu.bio||'';
+  closeM('settingsModal'); openM('bioModal');
+}
+function saveBio() {
+  if (!cu) return;
+  const bio = document.getElementById('bioInp').value.trim();
+  const u=getU(cu.id); if(u) u.bio=bio; cu.bio=bio;
+  sv('mx_u',users); sv('mx_c',cu); closeM('bioModal'); toast('تم حفظ السيرة','s'); renderPage('mychannel');
+}
+
+// ─── THEME ───
+function toggleTheme() {
+  document.body.classList.toggle('light');
+  sv('mx_th', document.body.classList.contains('light')?'light':'dark');
+  toast(document.body.classList.contains('light')?'الوضع النهاري':'الوضع الليلي');
+}
+
+// ─── VERIFY ───
+function openVerifyModal() {
+  if (!cu) { toast('سجّل دخولك','e'); return; }
+  const usr=getU(cu.id); const subs=usr?.subscribers||0; const elig=subs>=10000;
+  document.getElementById('verifyStatus').innerHTML =
+    `<div style="padding:11px;background:var(--bg3);border-radius:var(--r);margin-bottom:12px;font-size:12px;line-height:1.9;color:var(--txt2);">
+      <strong style="color:var(--txt);">شروط التوثيق:</strong><br>
+      • 10,000 متابع أو أكثر<br>
+      • نشاط حقيقي ومستمر<br><br>
+      متابعوك: <span style="color:${elig?'var(--green)':'var(--red)'};">${subs}/10,000</span>
+      ${usr?.verified?'<br><strong style="color:var(--green);">✓ حسابك موثق</strong>':''}
+    </div>`;
+  openM('verifyModal');
+}
+function submitVerify() {
+  if (!cu) { toast('سجّل دخولك','e'); return; }
+  const r = document.getElementById('verifyReason').value.trim();
+  if (!r) { toast('اكتب سبب الطلب','e'); return; }
+  addNotif(cu.id,'info','تم استلام طلب التوثيق. ستتم مراجعته خلال 7 أيام.');
+  closeM('verifyModal'); toast('تم إرسال الطلب','s'); document.getElementById('verifyReason').value='';
+}
+
+// ─── PWA ───
+function doPWAInstall() {
+  if (pwaPrompt) { pwaPrompt.prompt(); pwaPrompt.userChoice.then(r=>{ if(r.outcome==='accepted') toast('تم تثبيت Moviex!','s'); pwaPrompt=null; }); }
+}
+function contactSupport() {
+  window.location.href = 'mailto:support@moviex.app?subject=دعم Moviex' + (cu?` - @${cu.username}`:'');
+}
+
+// ─── NAVIGATION ───
+function go(p) {
+  currentPage = p;
+  if (p === 'shorts') { openShorts(); return; }
+  document.querySelectorAll('.ntab,.bnav').forEach(el => { if(el.dataset&&el.dataset.p) el.classList.toggle('active', el.dataset.p===p); });
+  document.querySelectorAll('.page').forEach(el => el.classList.remove('active'));
+  const pg = document.getElementById('page-'+p);
+  if (pg) pg.classList.add('active');
+  renderPage(p);
+}
+function renderPage(p) {
+  if      (p==='home')      renderHome();
+  else if (p==='posts')     renderPosts();
+  else if (p==='following') renderFollowing();
+  else if (p==='history')   renderHistory();
+  else if (p==='mychannel') renderMyCh();
+}
+function doSearch() {
+  const q = document.getElementById('searchInp').value.trim(); if(!q) return;
+  const res = videos.filter(v => v.title.includes(q)||v.channelName.includes(q)||(v.desc||'').includes(q));
+  document.querySelectorAll('.page').forEach(el=>el.classList.remove('active'));
+  document.getElementById('page-home').classList.add('active');
+  document.getElementById('homeList').innerHTML = res.length===0
+    ? nodata('لا نتائج للبحث') : res.map((v,i)=>vcard(v,false,i)).join('');
+}
+
+// ─── ALGORITHM (Smart Feed) ───
+function algFeed(type) {
+  const userAge = cu?.age || 18;
+  let pool = type==='all' ? videos : videos.filter(v=>v.type===type);
+  // Age filter
+  pool = pool.filter(v => {
+    if (v.ageRating==='18') return userAge>=18;
+    if (v.ageRating==='16') return userAge>=16;
+    if (v.ageRating==='13') return userAge>=13;
+    return true;
+  });
+  // Score
+  const score = v => {
+    const likes = Object.keys(v.likes||{}).length;
+    const dislikes = Object.keys(v.dislikes||{}).length;
+    const comments = (v.comments||[]).length;
+    const shares = v.shares||0;
+    let s = Math.log(v.views+1)*10 + likes*8 + comments*5 + shares*12 - dislikes*4;
+    // Boost followed channels
+    if (cu?.following?.includes(v.channelId)) s += 50;
+    // Boost fresh content (last 7 days)
+    const ageDays = (Date.now()-new Date(v.date).getTime())/86400000;
+    if (ageDays < 7) s += 30; else if (ageDays < 30) s += 10;
+    // Penalize overly old
+    if (ageDays > 90) s -= 20;
+    return s;
+  };
+  return pool.sort((a,b) => score(b)-score(a));
+}
+
+// ─── RENDER PAGES ───
+function renderHome() {
+  document.getElementById('homeList').innerHTML = algFeed('normal').map((v,i)=>vcard(v,false,i)).join('') || nodata('لا توجد فيديوهات');
+}
+
+function renderPosts() {
+  const allPosts = [...posts].reverse();
+  document.getElementById('postsList').innerHTML = `
+    <div style="padding:12px;border-bottom:1px solid var(--border);">
+      <button class="mbtn grad" style="width:auto;padding:8px 20px;" onclick="${cu?'openM(\'postModal\')':'openM(\'authModal\')'}">
+        + إنشاء منشور
+      </button>
+    </div>
+    ${allPosts.length===0 ? nodata('لا توجد منشورات') : allPosts.map(p=>postCard(p)).join('')}`;
+}
+
+function renderFollowing() {
+  if (!cu) { document.getElementById('followGrid').innerHTML = nodata('سجّل دخولك أولاً'); return; }
+  const usr = getU(cu.id); const fwIds = usr?.following||[];
+  if (fwIds.length===0) { document.getElementById('followGrid').innerHTML = nodata('لا تتابع أحداً بعد'); return; }
+  let html = '';
+  users.filter(u=>fwIds.includes(u.id)).forEach(u => {
+    html += `<div style="display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid var(--border);">
+      <div style="display:flex;align-items:center;gap:10px;cursor:pointer;" onclick="openChById('${u.id}')">${avHTML(u.id,u.displayName[0],44)}
+        <div><div style="font-size:13px;font-weight:700;">${sanitize(u.displayName)}${verBadge(u.id)}</div>
+        <div style="font-size:10px;color:var(--txt2);">@${sanitize(u.username)} · ${fmtV(u.subscribers||0)} متابع</div></div></div>
+      <button onclick="toggleFw('${u.id}')" style="padding:6px 14px;border-radius:20px;background:var(--bg4);border:1px solid var(--border2);color:var(--txt2);font-family:'Cairo',sans-serif;font-size:11px;font-weight:700;cursor:pointer;">متابَع</button>
+    </div>`;
+  });
+  const fwV = algFeed('normal').filter(v=>fwIds.includes(v.channelId));
+  html += `<div style="padding:12px 14px;font-size:14px;font-weight:700;">فيديوهاتهم</div>
+    <div class="vlist">${fwV.length===0?nodata('لا توجد فيديوهات'):fwV.map((v,i)=>vcard(v,false,i)).join('')}</div>`;
+  document.getElementById('followGrid').innerHTML = html;
+}
+
+function renderHistory() {
+  if (!cu) { document.getElementById('histList').innerHTML = nodata('سجّل دخولك أولاً'); return; }
+  const hist = JSON.parse(ls('mx_hist')||'{}')[cu.id]||[];
+  const hv = hist.map(id=>videos.find(v=>v.id===id)).filter(Boolean);
+  document.getElementById('histList').innerHTML = hv.length===0 ? nodata('لا توجد مشاهدات') : hv.map((v,i)=>vcard(v,false,i)).join('');
+}
+
+function renderMyCh() {
+  const el = document.getElementById('myChBlock');
+  if (!cu) {
+    el.innerHTML = `<div style="padding:20px;">${nodata('سجّل دخولك أولاً')}<button class="mbtn red" onclick="openM('authModal')" style="max-width:200px;margin:10px auto 0;display:block;">دخول</button></div>`;
+    return;
+  }
+  const mv = videos.filter(v=>v.channelId===cu.id);
+  const usr = getU(cu.id);
+  const totalV = mv.reduce((s,v)=>s+(v.views||0),0);
+  el.innerHTML = `
+    <div class="profile-hdr">
+      <div class="profile-av-w">
+        <div class="profile-av" id="profAv"></div>
+        <div class="profile-av-edit" onclick="openAvPicker()"><svg viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg></div>
+      </div>
+      <div class="profile-name">${sanitize(cu.displayName)}${verBadge(cu.id)}</div>
+      <div class="profile-uname">@${sanitize(cu.username)}</div>
+      <div class="profile-bio" onclick="openBioEdit()">${cu.bio ? sanitize(cu.bio) : '<span style="opacity:.5;font-size:11px;">اضغط لاضافة سيرة ذاتية...</span>'}</div>
+      <div class="profile-stats">
+        <div class="pstat"><div class="pstat-n">${fmtV(usr?.subscribers||0)}</div><div class="pstat-l">متابع</div></div>
+        <div class="pstat"><div class="pstat-n">${mv.length}</div><div class="pstat-l">فيديو</div></div>
+        <div class="pstat"><div class="pstat-n">${fmtV(totalV)}</div><div class="pstat-l">مشاهدة</div></div>
+      </div>
+    </div>
+    <div class="ptabs">
+      <div class="ptab active" data-ct="videos" onclick="switchMyTab('videos')">الفيديوهات</div>
+      <div class="ptab" data-ct="shorts" onclick="switchMyTab('shorts')">الشورتس</div>
+      <div class="ptab" data-ct="posts" onclick="switchMyTab('posts')">المنشورات</div>
+      <div class="ptab" data-ct="stats" onclick="switchMyTab('stats')">الاحصائيات</div>
+    </div>
+    <div id="myTabC" style="padding:0;"></div>`;
+  const pav = document.getElementById('profAv');
+  if (cu.avatar) pav.innerHTML = `<img src="${sanitize(cu.avatar)}" style="width:100%;height:100%;object-fit:cover;">`;
+  else pav.textContent = cu.displayName[0];
+  switchMyTab('videos');
+}
+
+function switchMyTab(tab) {
+  document.querySelectorAll('#myChBlock .ptab').forEach(t=>t.classList.toggle('active',t.dataset.ct===tab));
+  const mv = videos.filter(v=>v.channelId===cu?.id);
+  const c = document.getElementById('myTabC'); if(!c) return;
+  if (tab==='videos') {
+    c.innerHTML = `<div class="vlist">${mv.filter(v=>v.type==='normal').map((v,i)=>vcard(v,true,i)).join('')||nodata('لا توجد فيديوهات')}</div>`;
+  } else if (tab==='shorts') {
+    c.innerHTML = `<div class="vlist">${mv.filter(v=>v.type==='short').map((v,i)=>vcard(v,true,i)).join('')||nodata('لا توجد شورتس')}</div>`;
+  } else if (tab==='posts') {
+    const myPosts = posts.filter(p=>p.userId===cu.id).reverse();
+    c.innerHTML = myPosts.length===0 ? nodata('لا توجد منشورات') : myPosts.map(p=>postCard(p,true)).join('');
+  } else if (tab==='stats') {
+    renderMyStats(c);
+  }
+}
+
+function renderMyStats(c) {
+  if (!cu) return;
+  const mv = videos.filter(v=>v.channelId===cu.id);
+  const usr = getU(cu.id); const subs = usr?.subscribers||0;
+  const totalV  = mv.reduce((s,v)=>s+(v.views||0),0);
+  const totalL  = mv.reduce((s,v)=>s+Object.keys(v.likes||{}).length,0);
+  const totalC  = mv.reduce((s,v)=>s+(v.comments||[]).length,0);
+  const totalSh = mv.reduce((s,v)=>s+(v.shares||0),0);
+  const elig = subs>=5000 && totalV>=50000 && totalL>=5000 && totalC>=1000 && totalSh>=500;
+  const earn  = elig ? (totalV/1000*0.8).toFixed(2) : '0.00';
+  const lEarn = elig ? (Math.random()*5+1).toFixed(2) : '0.00';
+  const prog = Math.min(100,(subs/5000)*100);
+  c.innerHTML = `
+    <div style="padding:12px;">
+    <div class="earn-card">
+      <div style="font-size:11px;opacity:.8;margin-bottom:4px;">الارباح التقديرية</div>
+      <div class="earn-amt">$${earn}</div>
+      <div style="font-size:10px;opacity:.75;">أرباح البث والهدايا (بعد خصم 20%): $${lEarn}</div>
+    </div>
+    <div style="padding:12px;background:${elig?'rgba(6,214,160,.08)':'rgba(230,57,70,.06)'};border-radius:var(--r);border:1px solid ${elig?'rgba(6,214,160,.3)':'rgba(230,57,70,.25)'};margin-bottom:13px;font-size:11px;line-height:2.1;">
+      <strong style="color:${elig?'var(--green)':'var(--red)'};">${elig?'✓ مؤهل للربح':'✗ غير مؤهل للربح بعد'}</strong><br>
+      ${chk(subs>=5000)} 5,000 متابع (${fmtV(subs)})<br>
+      ${chk(totalV>=50000)} 50,000 مشاهدة/30 يوم (${fmtV(totalV)})<br>
+      ${chk(totalL>=5000)} 5,000 إعجاب (${totalL})<br>
+      ${chk(totalC>=1000)} 1,000 تعليق (${totalC})<br>
+      ${chk(totalSh>=500)} 500 مشاركة (${totalSh})
+    </div>
+    <div style="background:var(--bg4);border-radius:5px;height:6px;overflow:hidden;margin-bottom:5px;"><div style="width:${prog}%;height:100%;background:var(--grad);border-radius:5px;"></div></div>
+    <div style="font-size:10px;color:var(--txt2);margin-bottom:14px;">${fmtV(subs)}/5,000 متابع للربح</div>
+    <div class="stats-grid">
+      <div class="stat-card"><div class="stat-n">${fmtV(totalV)}</div><div class="stat-l">إجمالي المشاهدات</div></div>
+      <div class="stat-card"><div class="stat-n">${fmtV(subs)}</div><div class="stat-l">المتابعون</div></div>
+      <div class="stat-card"><div class="stat-n">${totalL}</div><div class="stat-l">الإعجابات</div></div>
+      <div class="stat-card"><div class="stat-n">${mv.length}</div><div class="stat-l">الفيديوهات</div></div>
+    </div>
+    <div style="font-size:13px;font-weight:700;margin-bottom:10px;">تفاصيل كل فيديو</div>
+    ${mv.map(v=>`<div style="padding:10px;background:var(--bg3);border-radius:var(--r);margin-bottom:8px;border:1px solid var(--border);">
+      <div style="font-size:12px;font-weight:700;margin-bottom:4px;">${sanitize(v.title)}</div>
+      <div style="display:flex;gap:10px;font-size:10px;color:var(--txt2);">
+        <span>${fmtV(v.views)} مشاهدة</span><span>${Object.keys(v.likes||{}).length} اعجاب</span><span>$${(v.views/1000*0.8).toFixed(2)}</span>
+      </div></div>`).join('')}
+    </div>`;
+}
+const chk = ok => ok ? '<span style="color:var(--green);">✓</span>' : '<span style="color:var(--red);">✗</span>';
+
+// ─── VIDEO CARD (YouTube style - 1 column) ───
+function vcard(v, own, idx) {
+  const isOwner = own && cu && v.channelId===cu.id;
+  const u = getU(v.channelId);
+  const avEl = v.channelId==='sys' ? v.channelName[0] :
+    (u&&u.avatar ? `<img src="${sanitize(u.avatar)}" style="width:100%;height:100%;object-fit:cover;">` : (u?u.displayName[0]:'?'));
+  const clickFn = v.type==='short' ? `openShortById('${v.id}')` : `openPlayer('${v.id}')`;
+  return `<div class="vcard" style="animation-delay:${idx*.05}s;">
+    <div class="vthumb" onclick="${clickFn}">
+      <img src="${sanitize(v.thumbnail)}" alt="" onerror="this.src='https://picsum.photos/480/270?random=${v.id}'">
+      <div class="vdur">${randDur()}</div>
+      <div class="vtlbl ${v.type}">${v.type==='short'?'شورت':'فيديو'}</div>
+      ${v.ageRating&&v.ageRating!=='all'?`<div class="vage-lbl">+${v.ageRating}</div>`:''}
+    </div>
+    <div class="vbody">
+      <div class="vch-row">
+        <div class="vch-av" onclick="event.stopPropagation();openChById('${v.channelId}')">${avEl}</div>
+        <div class="vmeta-col">
+          <div class="vtitle" onclick="${clickFn}">${sanitize(v.title)}</div>
+          <div class="vch-meta">
+            <span class="vch-name" onclick="event.stopPropagation();openChById('${v.channelId}')">${sanitize(v.channelName)}</span>
+            ${verBadge(v.channelId)}
+            <span>·</span><span>${fmtV(v.views)} مشاهدة</span><span>·</span><span>${v.date||''}</span>
+          </div>
+          ${isOwner ? `<div class="owner-acts">
+            <button class="oa-btn edit" onclick="event.stopPropagation();openEditVid('${v.id}')"><svg viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>تعديل</button>
+            <button class="oa-btn del" onclick="event.stopPropagation();delVid('${v.id}')"><svg viewBox="0 0 24 24"><polyline points="3,6 5,6 21,6"/><path d="M19,6l-1,14a2,2,0,0,1-2,2H8a2,2,0,0,1-2-2L5,6M10,11v6M14,11v6"/></svg>حذف</button>
+            <button class="oa-btn share" onclick="event.stopPropagation();shareVidById('${v.id}')"><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>مشاركة</button>
+          </div>` : ''}
+        </div>
+      </div>
+    </div>
+  </div>`;
+}
+function nodata(m) {
+  return `<div class="nodata"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="8" y1="15" x2="16" y2="15"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg><br>${m}</div>`;
+}
+
+// ─── POST CARD ───
+function postCard(p, own) {
+  const u = getU(p.userId);
+  const avEl = u&&u.avatar ? `<img src="${sanitize(u.avatar)}" style="width:100%;height:100%;object-fit:cover;">` : (u?u.displayName[0]:'?');
+  const liked = cu && p.likes && p.likes[cu.id];
+  const lc = Object.keys(p.likes||{}).length;
+  return `<div class="post-card">
+    <div class="post-header">
+      <div class="post-av" onclick="openChById('${p.userId}')">${avEl}</div>
+      <div>
+        <div class="post-name">${u?sanitize(u.displayName):'مستخدم'}${verBadge(p.userId)}</div>
+        <div class="post-time">@${p.username} · ${p.time}</div>
+      </div>
+    </div>
+    ${p.text ? `<div class="post-txt">${sanitize(p.text)}</div>` : ''}
+    ${p.img ? `<img class="post-img" src="${sanitize(p.img)}" alt="">` : ''}
+    <div class="post-acts">
+      <button class="post-act-btn ${liked?'liked':''}" onclick="likePost('${p.id}')">
+        <svg viewBox="0 0 24 24"><path d="M14 9V5a3 3 0 00-3-3l-4 9v11h11.28a2 2 0 002-1.7l1.38-9a2 2 0 00-2-2.3z"/></svg>
+        ${lc>0?lc:''} إعجاب
+      </button>
+      <button class="post-act-btn" onclick="sharePost('${p.id}')">
+        <svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>مشاركة
+      </button>
+      ${own?`<button class="post-act-btn" onclick="delPost('${p.id}')" style="color:var(--red);">
+        <svg viewBox="0 0 24 24"><polyline points="3,6 5,6 21,6"/><path d="M19,6l-1,14a2,2,0,0,1-2,2H8a2,2,0,0,1-2-2L5,6"/></svg>حذف
+      </button>`:''}
+    </div>
+  </div>`;
+}
+function handlePostImg(inp) {
+  if(!inp.files[0]) return;
+  const r=new FileReader(); r.onload=e=>{postImgData=e.target.result;document.getElementById('postImgPrev').style.display='block';document.getElementById('postImgEl').src=postImgData;}; r.readAsDataURL(inp.files[0]);
+}
+function doPost() {
+  if (!cu) { toast('سجّل دخولك','e'); return; }
+  const txt = document.getElementById('postText').value.trim();
+  if (!txt && !postImgData) { toast('اكتب شيئاً أو أضف صورة','e'); return; }
+  const p = { id:'p'+Date.now(), userId:cu.id, username:cu.username, displayName:cu.displayName, text:txt, img:postImgData||'', time:'الآن', likes:{} };
+  posts.push(p); sv('mx_p',posts);
+  if (window.FB) window.FB.savePost(p);
+  document.getElementById('postText').value=''; postImgData='';
+  document.getElementById('postImgPrev').style.display='none';
+  closeM('postModal'); toast('تم نشر المنشور','s'); renderPosts();
+}
+function likePost(id) {
+  if (!cu) { toast('سجّل دخولك','e'); return; }
+  const p = posts.find(x=>x.id===id); if(!p) return;
+  if(!p.likes) p.likes={};
+  p.likes[cu.id] ? delete p.likes[cu.id] : p.likes[cu.id]=1;
+  sv('mx_p',posts); renderPosts();
+}
+function delPost(id) {
+  posts = posts.filter(p=>p.id!==id); sv('mx_p',posts); toast('تم حذف المنشور'); renderPage(currentPage);
+}
+function sharePost(id) { navigator.clipboard?.writeText('شاهد منشوراً على Moviex!\n'+window.location.href).then(()=>toast('تم نسخ الرابط!','s')); }
+
+// ─── PLAYER ───
+function openPlayer(id) {
+  const v = videos.find(x=>x.id===id); if(!v) return;
+  currentVid=id; addHist(id);
+  v.views=(v.views||0)+1; sv('mx_v',videos);
+  if (window.FB) window.FB.saveVideo(v);
+  const vid = document.getElementById('pvideo');
+  vid.src=v.videoUrl; vid.play().catch(()=>{});
+  safeText(document.getElementById('pTitle'), v.title);
+  const descEl = document.getElementById('pDesc');
+  const showMore = document.getElementById('pShowMore');
+  descEl.textContent = v.desc||'';
+  descEl.classList.remove('expanded');
+  descExpanded = false;
+  if ((v.desc||'').length > 80) showMore.style.display='block';
+  else showMore.style.display='none';
+  showMore.textContent = 'عرض المزيد';
+  document.getElementById('pStats').innerHTML = `<span>${fmtV(v.views)} مشاهدة</span><span>·</span><span>${v.date||''}</span><span>·</span><span>+${v.ageRating==='all'?'0':v.ageRating}</span>`;
+  safeText(document.getElementById('pQualBtn'), v.quality||'720p');
+  // Channel bar (YouTube style)
+  const u = getU(v.channelId);
+  const pChAv = document.getElementById('pChAv');
+  if (u&&u.avatar) pChAv.innerHTML=`<img src="${sanitize(u.avatar)}" style="width:100%;height:100%;object-fit:cover;">`;
+  else pChAv.textContent = v.channelName[0];
+  safeText(document.getElementById('pChName'), v.channelName + (verBadge(v.channelId)?'':' '));
+  document.getElementById('pChName').innerHTML = sanitize(v.channelName)+verBadge(v.channelId);
+  safeText(document.getElementById('pChSubs'), (u?.subscribers||0)+' متابع');
+  const fwBtn = document.getElementById('pFwBtn');
+  if (v.channelId==='sys'||!u||(cu&&u.id===cu.id)) { fwBtn.style.display='none'; }
+  else {
+    fwBtn.style.display='flex';
+    const ifw = cu?.following?.includes(u.id);
+    fwBtn.textContent = ifw ? 'متابَع' : 'متابعة';
+    fwBtn.className = 'yt-sub-btn'+(ifw?' following':'');
+  }
+  updLike(); renderComments();
+  document.getElementById('suggList').innerHTML = algFeed('normal').filter(x=>x.id!==id).slice(0,6).map((x,i)=>vcard(x,false,i)).join('');
+  document.getElementById('playerPage').style.display='flex';
+}
+function closePlayer() { const v=document.getElementById('pvideo');v.pause();v.src=''; document.getElementById('playerPage').style.display='none'; }
+function togglePPause() {
+  const v=document.getElementById('pvideo');
+  const ico=document.getElementById('pPauseIco'); const svg=document.getElementById('pPauseIcoSvg');
+  if(v.paused){v.play();svg.innerHTML='<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>';}
+  else{v.pause();svg.innerHTML='<polygon points="5,3 19,12 5,21"/>';}
+  ico.classList.add('show'); setTimeout(()=>ico.classList.remove('show'),850);
+}
+function toggleDesc() {
+  descExpanded=!descExpanded;
+  document.getElementById('pDesc').classList.toggle('expanded',descExpanded);
+  document.getElementById('pShowMore').textContent=descExpanded?'إخفاء':'عرض المزيد';
+}
+function openChFromPlayer() { const v=videos.find(x=>x.id===currentVid); if(v) openChById(v.channelId); }
+function fwFromPlayer()     { const v=videos.find(x=>x.id===currentVid); if(v) toggleFw(v.channelId); }
+function openQSheet()  { document.getElementById('qSheet').classList.add('open'); document.getElementById('qOv').style.display='block'; }
+function closeQSheet() { document.getElementById('qSheet').classList.remove('open'); document.getElementById('qOv').style.display='none'; }
+function setQ(q) {
+  document.querySelectorAll('.q-opt').forEach(o=>o.classList.toggle('active',o.querySelector('.q-opt-l').textContent===q));
+  safeText(document.getElementById('pQualBtn'), q); closeQSheet(); toast('جودة: '+q);
+  const v=videos.find(x=>x.id===currentVid); if(v){v.quality=q;sv('mx_v',videos);}
+}
+
+// ─── LIKES ───
+function updLike() {
+  const v=videos.find(x=>x.id===currentVid); if(!v) return;
+  safeText(document.getElementById('likeCount'),  Object.keys(v.likes||{}).length);
+  safeText(document.getElementById('dlikeCount'), Object.keys(v.dislikes||{}).length);
+  document.getElementById('likeBtn').className    = 'pabtn'+(cu&&v.likes?.[cu.id]    ?' liked':'');
+  document.getElementById('dislikeBtn').className = 'pabtn'+(cu&&v.dislikes?.[cu.id] ?' disliked':'');
+}
+function doLike() {
+  if(!cu){toast('سجّل دخولك','e');return;}
+  const v=videos.find(x=>x.id===currentVid); if(!v) return;
+  if(!v.likes)v.likes={}; if(!v.dislikes)v.dislikes={};
+  v.likes[cu.id]?delete v.likes[cu.id]:(v.likes[cu.id]=1,delete v.dislikes[cu.id]);
+  sv('mx_v',videos);
+  if (window.FB) window.FB.saveVideo(v);
+  updLike();
+}
+function doDislike() {
+  if(!cu){toast('سجّل دخولك','e');return;}
+  const v=videos.find(x=>x.id===currentVid); if(!v) return;
+  if(!v.likes)v.likes={}; if(!v.dislikes)v.dislikes={};
+  v.dislikes[cu.id]?delete v.dislikes[cu.id]:(v.dislikes[cu.id]=1,delete v.likes[cu.id]);
+  sv('mx_v',videos);
+  if (window.FB) window.FB.saveVideo(v);
+  updLike();
+}
+
+// ─── COMMENTS ───
+function renderComments() {
+  const v=videos.find(x=>x.id===currentVid); if(!v) return;
+  const cs=v.comments||[];
+  safeText(document.getElementById('comCount'), cs.length);
+  document.getElementById('commentsList').innerHTML = cs.length===0
+    ? '<div style="text-align:center;padding:16px;font-size:12px;color:var(--txt3);">لا توجد تعليقات</div>'
+    : cs.map(cm=>comHTML(cm)).join('');
+}
+function comHTML(cm) {
+  const liked=cu&&cm.likes&&cm.likes[cu.id]; const lc=Object.keys(cm.likes||{}).length;
+  return `<div class="comment">
+    <div class="com-top">
+      <div class="com-u">${avHTML(cm.userId,cm.user[0],26)}<div><div class="com-name">${sanitize(cm.user)}${verBadge(cm.userId)}</div><div class="com-time">${cm.time}</div></div></div>
+    </div>
+    <div class="com-txt">${sanitize(cm.txt)}</div>
+    <div class="com-acts">
+      <button class="com-lbtn ${liked?'liked':''}" onclick="likeComment('${cm.id}')">
+        <svg viewBox="0 0 24 24" style="width:12px;height:12px;stroke:currentColor;stroke-width:2;fill:${liked?'currentColor':'none'};"><path d="M14 9V5a3 3 0 00-3-3l-4 9v11h11.28a2 2 0 002-1.7l1.38-9a2 2 0 00-2-2.3z"/></svg>${lc>0?lc:''}
+      </button>
+      <button class="com-rbtn" onclick="openReply('${cm.id}','${cm.user}')">رد</button>
+    </div>
+    ${(cm.replies||[]).length>0?`<div class="replies-w">${cm.replies.map(r=>`<div class="comment" style="margin-bottom:5px;">${avHTML(r.userId,r.user[0],22)}<div class="com-name" style="font-size:11px;margin-right:5px;">${sanitize(r.user)}</div><div class="com-txt" style="font-size:11px;">${sanitize(r.txt)}</div></div>`).join('')}</div>`:''}
+  </div>`;
+}
+function addComment() {
+  if(!cu){toast('سجّل دخولك','e');return;}
+  const txt=document.getElementById('newComInp').value.trim(); if(!txt) return;
+  const v=videos.find(x=>x.id===currentVid); if(!v) return;
+  if(!v.comments)v.comments=[];
+  v.comments.push({id:'c'+Date.now(),user:cu.displayName,userId:cu.id,txt:txt.slice(0,500),time:'الآن',likes:{},replies:[]});
+  sv('mx_v',videos); renderComments();
+  if (window.FB) window.FB.saveVideo(v);
+  document.getElementById('newComInp').value='';
+}
+function likeComment(cid) {
+  if(!cu){toast('سجّل دخولك','e');return;}
+  const v=videos.find(x=>x.id===currentVid); if(!v) return;
+  const c=v.comments.find(x=>x.id===cid); if(!c) return;
+  if(!c.likes)c.likes={};
+  c.likes[cu.id]?delete c.likes[cu.id]:c.likes[cu.id]=1;
+  sv('mx_v',videos); renderComments();
+}
+function openReply(cid,user) {
+  replyingCId=cid; safeText(document.getElementById('replyTitle'),'رداً على '+user);
+  const v=videos.find(x=>x.id===currentVid); if(!v) return;
+  const c=v.comments.find(x=>x.id===cid); if(!c) return;
+  document.getElementById('replyList').innerHTML=(c.replies||[]).map(r=>
+    `<div class="comment">${avHTML(r.userId,r.user[0],22)}<div class="com-name" style="font-size:11px;margin-right:5px;">${sanitize(r.user)}</div><div class="com-txt" style="font-size:12px;">${sanitize(r.txt)}</div></div>`
+  ).join('');
+  openM('replyModal');
+}
+function sendReply() {
+  if(!cu){toast('سجّل دخولك','e');return;}
+  const txt=document.getElementById('replyInp').value.trim(); if(!txt) return;
+  const v=videos.find(x=>x.id===currentVid); if(!v) return;
+  const c=v.comments.find(x=>x.id===replyingCId); if(!c) return;
+  if(!c.replies)c.replies=[];
+  c.replies.push({id:'r'+Date.now(),user:cu.displayName,userId:cu.id,txt:txt.slice(0,300),time:'الآن'});
+  sv('mx_v',videos); renderComments(); closeM('replyModal'); toast('تم الرد','s'); document.getElementById('replyInp').value='';
+}
+
+// ─── SHORTS (TikTok style) ───
+function openShorts() {
+  shortsList=algFeed('short');
+  if(!shortsList.length){toast('لا توجد شورتس بعد');return;}
+  sIdx=0; buildShortSlide();
+  document.getElementById('shortsPage').style.display='flex';
+}
+function openShortById(id) {
+  shortsList=algFeed('short');
+  sIdx=Math.max(0,shortsList.findIndex(v=>v.id===id));
+  if(!shortsList.length)return;
+  buildShortSlide();
+  document.getElementById('shortsPage').style.display='flex';
+}
+function closeShorts() {
+  document.getElementById('shortsPage').style.display='none';
+  document.querySelectorAll('#shortsWrap video').forEach(v=>{v.pause();v.src='';});
+}
+
+function buildShortSlide() {
+  const v=shortsList[sIdx]; if(!v) return;
+  const u=getU(v.channelId);
+  const ifw=cu?.following?.includes(v.channelId);
+  const liked=cu&&v.likes&&v.likes[cu.id];
+  const disliked=cu&&v.dislikes&&v.dislikes[cu.id];
+  const wrap=document.getElementById('shortsWrap');
+  const oldProg=wrap.querySelector('.s-prog');
+  wrap.innerHTML='';
+  const prog=oldProg||document.createElement('div'); prog.className='s-prog';
+  const pi=document.createElement('div'); pi.className='s-prog-inner'; pi.id='sProgInner';
+  prog.innerHTML=''; prog.appendChild(pi); wrap.appendChild(prog);
+  const slide=document.createElement('div'); slide.className='short-slide';
+  slide.innerHTML=`
+    <video src="${sanitize(v.videoUrl)}" loop playsinline></video>
+    <div class="s-grad"></div>
+    <div class="s-pause-ico" id="sPauseIco"><svg viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg></div>
+    <div class="s-top">
+      <button class="s-back" onclick="closeShorts()"><svg viewBox="0 0 24 24"><polyline points="15,18 9,12 15,6"/></svg></button>
+      <span style="color:#fff;font-size:14px;font-weight:700;flex:1;text-align:center;">Moviex Shorts</span>
+      <div style="width:34px;"></div>
+    </div>
+    <button class="s-settings-btn" onclick="openQSheet()"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-2 2 2 2 0 01-2-2v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 01-2-2 2 2 0 012-2h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 010-2.83 2 2 0 012.83 0l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 012-2 2 2 0 012 2v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 012 2 2 2 0 01-2 2h-.09a1.65 1.65 0 00-1.51 1z"/></svg></button>
+    <div class="s-side">
+      <div class="s-av-wrap" onclick="openChById('${v.channelId}')">
+        <div class="s-ch-av">${u&&u.avatar?`<img src="${sanitize(u.avatar)}" style="width:100%;height:100%;object-fit:cover;">`:(v.channelName[0])}</div>
+        ${v.channelId!=='sys'&&cu&&v.channelId!==cu.id?`<button class="s-fw-dot ${ifw?'following':''}" id="sFwDot" onclick="event.stopPropagation();sToggleFw('${v.channelId}')">${ifw?'✓':'+'}</button>`:'' }
+      </div>
+      <div class="sact">
+        <button class="sact-c ${liked?'liked':''}" id="sLikeBtn" onclick="doShortLike('${v.id}')">
+          <svg viewBox="0 0 24 24"><path d="M14 9V5a3 3 0 00-3-3l-4 9v11h11.28a2 2 0 002-1.7l1.38-9a2 2 0 00-2-2.3z"/><path d="M7 22H4a2 2 0 01-2-2v-7a2 2 0 012-2h3"/></svg>
+        </button>
+        <div class="sact-l" id="sLikeN">${Object.keys(v.likes||{}).length}</div>
+      </div>
+      <div class="sact">
+        <button class="sact-c ${disliked?'disliked':''}" id="sDislikeBtn" onclick="doShortDislike('${v.id}')">
+          <svg viewBox="0 0 24 24"><path d="M10 15v4a3 3 0 003 3l4-9V2H5.72a2 2 0 00-2 1.7l-1.38 9a2 2 0 002 2.3z"/></svg>
+        </button>
+        <div class="sact-l">دسلايك</div>
+      </div>
+      <div class="sact">
+        <button class="sact-c" onclick="openShortCom('${v.id}')">
+          <svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>
+        </button>
+        <div class="sact-l" id="sComN">${(v.comments||[]).length}</div>
+      </div>
+      <div class="sact">
+        <button class="sact-c" onclick="shareVidById('${v.id}')">
+          <svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+        </button>
+        <div class="sact-l">مشاركة</div>
+      </div>
+      <div class="sact">
+        <button class="sact-c" onclick="openRemix('${v.id}')">
+          <svg viewBox="0 0 24 24"><polyline points="17,1 21,5 17,9"/><path d="M3 11V9a4 4 0 014-4h14M7,23 3,19 7,15"/><path d="M21 13v2a4 4 0 01-4 4H3"/></svg>
+        </button>
+        <div class="sact-l">ريمكس</div>
+      </div>
+    </div>
+    <div class="s-info">
+      <div class="s-chname" onclick="openChById('${v.channelId}')">${sanitize(v.channelName)}${verBadge(v.channelId)}
+        ${v.channelId!=='sys'&&cu&&v.channelId!==cu.id?`<button class="s-fw-dot ${ifw?'following':''}" style="position:relative;bottom:0;left:0;transform:none;display:inline-flex;margin-right:4px;" id="sFwBtn2" onclick="event.stopPropagation();sToggleFw('${v.channelId}')">${ifw?'متابَع':'+متابعة'}</button>`:'' }
+      </div>
+      <div class="s-ttl">${sanitize(v.title)}</div>
+      ${v.desc?`<div class="s-desc">${sanitize(v.desc)}</div>`:''}
+      ${v.remixOf?`<div class="s-desc" style="cursor:pointer;" onclick="openPlayer('${v.remixOf}')">🎵 صوت: ${sanitize(videos.find(x=>x.id===v.remixOf)?.channelName||'')}</div>`:''}
+    </div>`;
+  wrap.appendChild(slide);
+  const vid=slide.querySelector('video');
+  vid.play().catch(()=>{}); addHist(v.id);
+  vid.ontimeupdate=()=>{if(vid.duration) document.getElementById('sProgInner').style.width=(vid.currentTime/vid.duration*100)+'%';};
+  // Tap: single=pause, double=like
+  let tapC=0,tapT=null;
+  vid.addEventListener('click',()=>{
+    tapC++;
+    if(tapT) clearTimeout(tapT);
+    tapT=setTimeout(()=>{
+      if(tapC===1){
+        const pi2=document.getElementById('sPauseIco');
+        if(vid.paused){vid.play();pi2.querySelector('svg').innerHTML='<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>';}
+        else{vid.pause();pi2.querySelector('svg').innerHTML='<polygon points="5,3 19,12 5,21"/>';}
+        pi2.classList.add('show'); setTimeout(()=>pi2.classList.remove('show'),850);
+      } else if(tapC>=2) {
+        doShortLike(v.id);
+        const h=document.createElement('div'); h.textContent='❤️';
+        h.style.cssText='position:absolute;top:50%;left:50%;font-size:70px;animation:heartPop .65s ease forwards;pointer-events:none;z-index:20;';
+        slide.appendChild(h); setTimeout(()=>h.remove(),700);
+      }
+      tapC=0;
+    },220);
+  });
+  wrap.ontouchstart=e=>sTouchY=e.touches[0].clientY;
+  wrap.ontouchend=e=>{
+    const dy=sTouchY-e.changedTouches[0].clientY;
+    if(Math.abs(dy)>55){vid.pause();if(dy>0&&sIdx<shortsList.length-1)sIdx++;else if(dy<0&&sIdx>0)sIdx--;buildShortSlide();}
+  };
+  wrap.onwheel=e=>{
+    if(e.deltaY>50&&sIdx<shortsList.length-1){sIdx++;vid.pause();buildShortSlide();}
+    else if(e.deltaY<-50&&sIdx>0){sIdx--;vid.pause();buildShortSlide();}
+  };
+}
+
+function doShortLike(id) {
+  if(!cu){toast('سجّل دخولك','e');return;}
+  const v=videos.find(x=>x.id===id); if(!v) return;
+  if(!v.likes)v.likes={}; if(!v.dislikes)v.dislikes={};
+  v.likes[cu.id]?delete v.likes[cu.id]:(v.likes[cu.id]=1,delete v.dislikes[cu.id]);
+  sv('mx_v',videos);
+  const lb=document.getElementById('sLikeBtn'); if(lb) lb.className='sact-c'+(v.likes[cu.id]?' liked':'');
+  const db=document.getElementById('sDislikeBtn'); if(db) db.className='sact-c';
+  const ln=document.getElementById('sLikeN'); if(ln) ln.textContent=Object.keys(v.likes).length;
+}
+function doShortDislike(id) {
+  if(!cu){toast('سجّل دخولك','e');return;}
+  const v=videos.find(x=>x.id===id); if(!v) return;
+  if(!v.likes)v.likes={}; if(!v.dislikes)v.dislikes={};
+  v.dislikes[cu.id]?delete v.dislikes[cu.id]:(v.dislikes[cu.id]=1,delete v.likes[cu.id]);
+  sv('mx_v',videos);
+  const db=document.getElementById('sDislikeBtn'); if(db) db.className='sact-c'+(v.dislikes[cu.id]?' disliked':'');
+  const lb=document.getElementById('sLikeBtn'); if(lb) lb.className='sact-c';
+}
+function sToggleFw(uid) {
+  toggleFw(uid);
+  const ifw=cu?.following?.includes(uid);
+  const dot=document.getElementById('sFwDot'); if(dot){dot.textContent=ifw?'✓':'+';dot.className='s-fw-dot'+(ifw?' following':'');}
+}
+function openShortCom(id) { currentVid=id; renderComments(); openM('replyModal'); safeText(document.getElementById('replyTitle'),'التعليقات'); }
+
+// ─── REMIX ───
+function openRemix(id) {
+  remixVidId=id; const v=videos.find(x=>x.id===id); if(!v) return;
+  safeText(document.getElementById('remixTitleEl'),v.title); safeText(document.getElementById('remixChEl'),v.channelName);
+  openM('remixModal');
+}
+function doRemix() {
+  if(!cu){toast('سجّل دخولك','e');closeM('remixModal');openM('authModal');return;}
+  const orig=videos.find(x=>x.id===remixVidId); if(!orig) return;
+  closeM('remixModal'); openUpload(); selUType('short');
+  document.getElementById('uTitle').value='ريمكس: '+orig.title;
+  document.getElementById('uDesc').value='صوت: '+orig.channelName;
+  toast('اختر ملف الفيديو لرفعه','s');
+}
+
+// ─── STORIES ───
+function expireStories() { stories=stories.filter(s=>Date.now()-s.createdAt<86400000); sv('mx_st',stories); }
+
+// ─── CHANNEL PAGE ───
+function openChById(uid) {
+  if(!uid||uid==='sys') return;
+  const u=getU(uid); if(!u) return;
+  viewingChId=uid;
+  safeText(document.getElementById('chPageTitle'), 'قناة '+u.displayName);
+  const ifw=cu?.following?.includes(uid); const isMe=cu&&cu.id===uid;
+  document.getElementById('chPageHdr').innerHTML=`
+    <div class="profile-hdr">
+      <div class="profile-av-w"><div class="profile-av" style="cursor:default;">${u.avatar?`<img src="${sanitize(u.avatar)}" style="width:100%;height:100%;object-fit:cover;">`:u.displayName[0]}</div></div>
+      <div class="profile-name">${sanitize(u.displayName)}${verBadge(u.id)}</div>
+      <div class="profile-uname">@${sanitize(u.username)}</div>
+      ${u.bio?`<div class="profile-bio" style="cursor:default;">${sanitize(u.bio)}</div>`:''}
+      <div class="profile-stats">
+        <div class="pstat"><div class="pstat-n">${fmtV(u.subscribers||0)}</div><div class="pstat-l">متابع</div></div>
+        <div class="pstat"><div class="pstat-n">${videos.filter(v=>v.channelId===uid).length}</div><div class="pstat-l">فيديو</div></div>
+      </div>
+      ${!isMe?`<button class="yt-sub-btn ${ifw?'following':''}" id="chFwBtn" onclick="toggleFwCh()" style="margin-bottom:14px;">${ifw?'متابَع':'متابعة'}</button>`:''}
+    </div>`;
+  switchChTab('videos');
+  document.getElementById('channelPage').style.display='flex';
+}
+function closeChPage() { document.getElementById('channelPage').style.display='none'; viewingChId=null; }
+function switchChTab(tab) {
+  document.querySelectorAll('#chPageTabs .ptab').forEach(t=>t.classList.toggle('active',t.dataset.ct===tab));
+  if(!viewingChId) return;
+  if(tab==='posts') {
+    const chPosts=posts.filter(p=>p.userId===viewingChId).reverse();
+    document.getElementById('chPageContent').innerHTML='';
+    document.getElementById('chPageList').innerHTML=chPosts.length===0?nodata('لا توجد منشورات'):chPosts.map(p=>postCard(p,false)).join('');
+  } else {
+    const vids=videos.filter(v=>v.channelId===viewingChId&&(tab==='videos'?v.type==='normal':v.type==='short'));
+    document.getElementById('chPageList').innerHTML=vids.length===0?nodata('لا توجد فيديوهات'):vids.map((v,i)=>vcard(v,false,i)).join('');
+  }
+}
+function toggleFwCh() { if(viewingChId) toggleFw(viewingChId); }
+
+// ─── FOLLOW (YouTube style - subscribe) ───
+function toggleFw(uid) {
+  if(!cu){toast('سجّل دخولك','e');openM('authModal');return;}
+  if(!uid||uid==='sys'||uid===cu.id) return;
+  const cuObj=getU(cu.id); const tu=getU(uid); if(!cuObj||!tu) return;
+  if(!cuObj.following) cuObj.following=[];
+  if(cuObj.following.includes(uid)){
+    cuObj.following=cuObj.following.filter(x=>x!==uid);
+    tu.followers=(tu.followers||[]).filter(x=>x!==cu.id);
+    toast('تم إلغاء المتابعة');
+  } else {
+    cuObj.following.push(uid);
+    if(!tu.followers) tu.followers=[];
+    if(!tu.followers.includes(cu.id)){tu.followers.push(cu.id);addNotif(tu.id,'follow',cu.displayName+' بدأ بمتابعتك على Moviex');}
+    toast('تم المتابعة','s');
+  }
+  users.forEach(u=>u.subscribers=(u.followers||[]).length);
+  cu.following=[...cuObj.following]; sv('mx_u',users); sv('mx_c',cu);
+  const ifw=cu.following.includes(uid);
+  const chFw=document.getElementById('chFwBtn'); if(chFw&&viewingChId===uid){chFw.textContent=ifw?'متابَع':'متابعة';chFw.className='yt-sub-btn'+(ifw?' following':'');}
+  const pFw=document.getElementById('pFwBtn'); if(pFw){const v=videos.find(x=>x.id===currentVid);if(v&&v.channelId===uid){pFw.textContent=ifw?'متابَع':'متابعة';pFw.className='yt-sub-btn'+(ifw?' following':'');}}
+  renderPage(currentPage);
+}
+
+// ─── UPLOAD ───
+function openUpload() { if(!cu){toast('سجّل دخولك','e');openM('authModal');return;} openM('uploadModal'); }
+function selUType(t) {
+  uploadType=t;
+  const map={video:'uTV',short:'uTS',story:'uTSt',live:'uTL'};
+  Object.values(map).forEach(id=>document.getElementById(id).className='uopt');
+  if(map[t]) document.getElementById(map[t]).className='uopt sel';
+  document.getElementById('uploadForm').style.display=t==='live'?'none':'block';
+  document.getElementById('liveForm').style.display=t==='live'?'block':'none';
+  if(t==='live'){
+    const usr=getU(cu?.id); const subs=usr?.subscribers||0; const elig=subs>=50;
+    document.getElementById('liveMsg').innerHTML=elig
+      ?'<span style="color:var(--green);">✓ مؤهل للبث المباشر!</span>'
+      :`تحتاج <strong style="color:var(--red);">50 متابعاً</strong> - لديك <strong>${subs}</strong>`;
+    document.getElementById('startLiveBtn').disabled=!elig;
+    document.getElementById('startLiveBtn').style.opacity=elig?'1':'.5';
+  }
+}
+function selUSrc(s) {
+  uploadSrc=s;
+  document.getElementById('uSrcF').className='uopt'+(s==='file'?' sel':'');
+  document.getElementById('uSrcC').className='uopt'+(s==='camera'?' sel':'');
+  if(s==='file') document.getElementById('uFileInp').click();
+  else document.getElementById('uCamInp').click();
+}
+function handleUFile(inp) {
+  if(!inp.files[0]) return;
+  document.getElementById('uFileInfo').textContent='✓ '+inp.files[0].name+'  ('+Math.round(inp.files[0].size/1024/1024)+'MB)';
+}
+function handleThumb(inp) {
+  if(!inp.files[0]) return;
+  const r=new FileReader(); r.onload=e=>{newThumb=e.target.result;const img=document.getElementById('thumbImg');img.src=newThumb;img.style.display='block';document.getElementById('thumbPh').style.display='none';}; r.readAsDataURL(inp.files[0]);
+}
+function doUpload() {
+  if(!cu) return;
+  const title=document.getElementById('uTitle').value.trim();
+  const desc=document.getElementById('uDesc').value.trim();
+  const ageR=document.getElementById('uAge').value;
+  const fileInp=uploadSrc==='camera'?document.getElementById('uCamInp'):document.getElementById('uFileInp');
+  if(uploadType==='story'){
+    if(!fileInp.files[0]){document.getElementById('uErr').textContent='اختر ملف';return;}
+    const r=new FileReader(); r.onload=e=>{
+      stories.push({id:'st'+Date.now(),userId:cu.id,userName:cu.displayName,url:e.target.result,type:fileInp.files[0].type.startsWith('video')?'video':'image',title:title||'حالة',thumb:newThumb||'',createdAt:Date.now()});
+      sv('mx_st',stories); closeM('uploadModal'); toast('تم رفع الحالة!','s');
+    }; r.readAsDataURL(fileInp.files[0]); return;
+  }
+  if(!title){document.getElementById('uErr').textContent='اكتب العنوان';return;}
+  if(!fileInp.files[0]){document.getElementById('uErr').textContent='اختر ملف فيديو';return;}
+  document.getElementById('uErr').textContent='';
+  const pw=document.getElementById('upProgW'); const pb=document.getElementById('upProgB');
+  pw.style.display='block'; pb.style.width='0%';
+  let w=0;
+  const iv=setInterval(()=>{
+    w+=Math.random()*14+5;
+    if(w>=100){w=100;clearInterval(iv);
+      const url=URL.createObjectURL(fileInp.files[0]);
+      const nv={id:'uv'+Date.now(),title:title.slice(0,200),desc:desc.slice(0,1000)||'',
+        channelId:cu.id,channelName:cu.channelName||cu.displayName,avatar:cu.avatar||'',
+        views:0,likes:{},dislikes:{},shares:0,date:new Date().toISOString().split('T')[0],
+        videoUrl:url,thumbnail:newThumb||(uploadType==='short'?ST(0):TH(Math.floor(Math.random()*9))),
+        comments:[],type:uploadType==='short'?'short':'normal',quality:'720p',ageRating:ageR,
+        remixCount:0,remixOf:remixVidId||null};
+      remixVidId=null;
+      // COPYRIGHT CHECK
+      const dup=videos.find(v=>v.channelId!==cu.id&&v.title.trim().toLowerCase()===nv.title.trim().toLowerCase());
+      if(dup){
+        const usr=getU(cu.id); usr.warnings=(usr.warnings||0)+1;
+        addNotif(cu.id,'warning',`تحذير ${usr.warnings}/3: فيديو "${title}" محذوف - انتهاك حقوق الطبع. ${3-usr.warnings} تحذير متبقٍ قبل الحظر.`);
+        if(usr.warnings>=3){sv('mx_u',users);pw.style.display='none';closeM('uploadModal');doLogout();toast('تم حظر قناتك بسبب 3 انتهاكات','e');return;}
+        sv('mx_u',users); cu.warnings=usr.warnings; sv('mx_c',cu);
+        pw.style.display='none'; closeM('uploadModal'); toast(`تحذير ${usr.warnings}/3 - الفيديو محذوف`,'e'); return;
+      }
+      videos.push(nv); sv('mx_v',videos);
+      // Firebase sync for new video
+      if (window.FB) window.FB.saveVideo(nv);
+      pw.style.display='none';
+      document.getElementById('uTitle').value=''; document.getElementById('uDesc').value='';
+      document.getElementById('uFileInfo').textContent='';
+      newThumb=''; document.getElementById('thumbImg').style.display='none'; document.getElementById('thumbPh').style.display='flex';
+      closeM('uploadModal'); toast('تم رفع الفيديو!','s'); go('mychannel');
+    }pb.style.width=w+'%';
+  },100);
+}
+
+// ─── EDIT / DELETE ───
+function openEditVid(id) {
+  const v=videos.find(x=>x.id===id); if(!v) return;
+  editingVidId=id;
+  const m=document.createElement('div'); m.className='modal'; m.style.display='flex';
+  m.innerHTML=`<div class="mbox"><div class="mhandle"></div><div class="mtitle">تعديل الفيديو</div>
+    <input class="minp" id="eTI" value="${sanitize(v.title)}" placeholder="العنوان">
+    <textarea class="minp" id="eDI" rows="2" placeholder="الوصف">${sanitize(v.desc||'')}</textarea>
+    <div style="font-size:11px;color:var(--txt2);margin-bottom:6px;">غلاف المقطع:</div>
+    <div class="thumb-prev" onclick="document.getElementById('eTHF').click()" style="margin-bottom:9px;">
+      <img id="eTHImg" src="${sanitize(v.thumbnail)}" style="display:block;width:100%;height:100%;object-fit:cover;">
+      <div class="thumb-edit-ov"><svg viewBox="0 0 24 24" style="width:22px;height:22px;stroke:#fff;stroke-width:2;fill:none;"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg></div>
+    </div>
+    <input type="file" id="eTHF" accept="image/*" style="display:none;" onchange="eHandleThumb(this)">
+    <button class="mbtn red" onclick="saveEditVid(this)">حفظ التعديلات</button>
+    <button class="mbtn sub" onclick="this.closest('.modal').remove()" style="margin-top:5px;">إلغاء</button>
+  </div>`;
+  m.addEventListener('click',e=>{if(e.target===m)m.remove();}); document.body.appendChild(m);
+}
+function eHandleThumb(inp){if(!inp.files[0])return;const r=new FileReader();r.onload=e=>{document.getElementById('eTHImg').src=e.target.result;};r.readAsDataURL(inp.files[0]);}
+function saveEditVid(btn){
+  const v=videos.find(x=>x.id===editingVidId); if(!v) return;
+  v.title=document.getElementById('eTI').value.trim().slice(0,200)||v.title;
+  v.desc=document.getElementById('eDI').value.trim().slice(0,1000);
+  const img=document.getElementById('eTHImg').src; if(img) v.thumbnail=img;
+  sv('mx_v',videos); btn.closest('.modal').remove(); toast('تم الحفظ','s'); renderPage(currentPage);
+}
+function delVid(id){
+  if(confirm('هل تريد حذف هذا الفيديو نهائياً؟')){
+    videos=videos.filter(v=>v.id!==id);
+    sv('mx_v',videos);
+    if (window.FB) window.FB.deleteVideo(id);
+    renderPage(currentPage);
+    toast('تم الحذف');
+  }
+}
+
+// ─── DOWNLOAD / SHARE ───
+function doDownload(){
+  const v=videos.find(x=>x.id===currentVid); if(!v) return;
+  toast('جاري التحميل...');
+  const pw=document.getElementById('dlProgW'); const pb=document.getElementById('dlProgB');
+  pw.style.display='block'; pb.style.width='0%';
+  let w=0; const iv=setInterval(()=>{w+=Math.random()*18;if(w>=100){w=100;clearInterval(iv);pw.style.display='none';const a=document.createElement('a');a.href=v.videoUrl;a.download=v.title+'.mp4';a.target='_blank';a.click();toast('تم التحميل!','s');}pb.style.width=w+'%';},180);
+}
+function shareVidById(id){
+  const v=videos.find(x=>x.id===id); if(!v) return;
+  if(!v.shares)v.shares=0; v.shares++; sv('mx_v',videos);
+  const txt=`شاهد "${v.title}" على Moviex!`;
+  if(navigator.share) navigator.share({title:v.title,text:txt,url:window.location.href});
+  else navigator.clipboard?.writeText(txt+'\n'+window.location.href).then(()=>toast('تم نسخ الرابط!','s'));
+}
+function doShare(){shareVidById(currentVid);}
+
+// ─── LIVE ───
+async function startLive(){
+  try{
+    liveStream=await navigator.mediaDevices.getUserMedia({video:true,audio:true});
+    document.getElementById('liveVid').srcObject=liveStream;
+    closeM('uploadModal'); document.getElementById('livePage').style.display='flex';
+    let cnt=0; liveIv=setInterval(()=>{cnt+=Math.floor(Math.random()*3);safeText(document.getElementById('liveCount'),cnt);const msgs=['رائع!','احسنت!','❤️','🔥','استمر'];if(Math.random()>.65)addLiveMsg(msgs[Math.floor(Math.random()*msgs.length)]);},3000);
+    toast('البث شغّال!','s');
+  }catch(e){toast('لا يمكن الوصول للكاميرا','e');}
+}
+function endLive(){if(liveStream){liveStream.getTracks().forEach(t=>t.stop());liveStream=null;}clearInterval(liveIv);document.getElementById('livePage').style.display='none';toast('انتهى البث');}
+function addLiveMsg(txt){const c=document.getElementById('liveComs');const d=document.createElement('div');d.className='live-msg';d.textContent=txt;c.appendChild(d);while(c.children.length>8)c.removeChild(c.firstChild);setTimeout(()=>d.remove(),7000);}
+function sendLiveMsg(){const t=document.getElementById('liveInp').value.trim();if(!t)return;addLiveMsg((cu?.displayName||'ضيف')+': '+t.slice(0,100));document.getElementById('liveInp').value='';}
+
+// ─── NOTIFICATIONS ───
+function addNotif(uid,type,msg){
+  notifs.push({id:Date.now(),userId:uid,type,msg:msg.slice(0,300),time:new Date().toLocaleString('ar-EG'),read:false});
+  sv('mx_n',notifs); if(cu&&cu.id===uid) badge();
+}
+function badge(){if(!cu)return;const u=notifs.filter(n=>n.userId===cu.id&&!n.read).length;const b=document.getElementById('nbadge');b.style.display=u>0?'flex':'none';b.textContent=u;}
+function renderNotifs(){
+  if(!cu)return;const n=notifs.filter(x=>x.userId===cu.id).reverse();
+  document.getElementById('notifList').innerHTML=n.length===0?nodata('لا توجد اشعارات'):
+    n.map(x=>`<div class="nitem ${x.read?'':'unread'} ${x.type==='warning'?'warn':''}"><button class="nread-btn" onclick="markRead(${x.id})">✓</button><div style="font-size:12px;padding-left:26px;">${sanitize(x.msg)}</div><div class="ntime">${x.time}</div></div>`).join('');
+}
+function markRead(id){const n=notifs.find(x=>x.id===id);if(n)n.read=true;sv('mx_n',notifs);renderNotifs();badge();}
+function clearNotifs(){if(!cu)return;notifs=notifs.filter(n=>n.userId!==cu.id);sv('mx_n',notifs);renderNotifs();badge();}
+
+// ─── STATS MODAL ───
+function openStatsModal(){
+  if(!cu)return;
+  const mv=videos.filter(v=>v.channelId===cu.id);
+  const usr=getU(cu.id); const subs=usr?.subscribers||0;
+  const totalV=mv.reduce((s,v)=>s+(v.views||0),0);
+  const totalL=mv.reduce((s,v)=>s+Object.keys(v.likes||{}).length,0);
+  const totalC=mv.reduce((s,v)=>s+(v.comments||[]).length,0);
+  const totalSh=mv.reduce((s,v)=>s+(v.shares||0),0);
+  const elig=subs>=5000&&totalV>=50000&&totalL>=5000&&totalC>=1000&&totalSh>=500;
+  const earn=elig?(totalV/1000*0.8).toFixed(2):'0.00';
+  const lEarn=elig?(Math.random()*4+0.5).toFixed(2):'0.00';
+  safeText(document.getElementById('earnAmt'),'$'+earn);
+  safeText(document.getElementById('earnSub'),fmtV(totalV)+' مشاهدة · '+fmtV(subs)+' متابع');
+  document.getElementById('earnStatus').innerHTML=`<div style="color:${elig?'var(--green)':'var(--red)'};font-weight:700;margin-bottom:5px;">${elig?'✓ مؤهل للربح':'✗ غير مؤهل بعد'}</div><div style="font-size:10px;color:var(--txt2);">أرباح البث والهدايا (بعد خصم 20%): $${lEarn}</div>`;
+  document.getElementById('statsGrid').innerHTML=`
+    <div class="stat-card"><div class="stat-n">${fmtV(totalV)}</div><div class="stat-l">إجمالي المشاهدات</div></div>
+    <div class="stat-card"><div class="stat-n">${fmtV(subs)}</div><div class="stat-l">المتابعون</div></div>
+    <div class="stat-card"><div class="stat-n">${totalL}</div><div class="stat-l">الإعجابات</div></div>
+    <div class="stat-card"><div class="stat-n">${mv.length}</div><div class="stat-l">الفيديوهات</div></div>`;
+  const prog=Math.min(100,(subs/5000)*100);
+  document.getElementById('statsVidList').innerHTML=`<div style="background:var(--bg4);border-radius:5px;height:6px;overflow:hidden;margin-bottom:5px;"><div style="width:${prog}%;height:100%;background:var(--grad);border-radius:5px;"></div></div><div style="font-size:10px;color:var(--txt2);margin-bottom:13px;">${fmtV(subs)}/5,000 متابع للربح</div>`+
+    mv.map(v=>`<div style="padding:10px;background:var(--bg3);border-radius:var(--r);margin-bottom:8px;border:1px solid var(--border);"><div style="font-size:12px;font-weight:700;margin-bottom:4px;">${sanitize(v.title)}</div><div style="display:flex;gap:10px;font-size:10px;color:var(--txt2);"><span>${fmtV(v.views)} مشاهدة</span><span>${Object.keys(v.likes||{}).length} اعجاب</span><span>$${(v.views/1000*0.8).toFixed(2)}</span></div></div>`).join('');
+}
+
+// ─── COPYRIGHT ───
+function checkCopyright(){
+  const seen={};
+  videos.forEach(v=>{const k=v.title.trim().toLowerCase();if(!seen[k])seen[k]=[];seen[k].push(v);});
+  Object.values(seen).forEach(group=>{
+    if(group.length>1){
+      group.slice(1).forEach(v=>{
+        if(v.channelId!=='sys'){
+          const u=getU(v.channelId); if(!u) return;
+          u.warnings=(u.warnings||0)+1;
+          addNotif(v.channelId,'warning',`تحذير ${u.warnings}/3: الفيديو "${v.title.slice(0,40)}" محذوف - انتهاك حقوق الطبع. ${3-u.warnings} تحذير متبقٍ.`);
+          videos=videos.filter(x=>x.id!==v.id);
+          if(u.warnings>=3) addNotif(v.channelId,'warning','تم حظر قناتك نهائياً بسبب 3 انتهاكات متكررة.');
+        }
+      });
+    }
+  });
+  sv('mx_u',users); sv('mx_v',videos);
+  const tw=document.getElementById('termsWarnings'); const usr=getU(cu?.id);
+  if(tw&&usr) tw.textContent=(usr.warnings||0)+'/3';
+}
+
+// ─── HISTORY ───
+function addHist(id){
+  if(!cu) return;
+  const h=JSON.parse(ls('mx_hist')||'{}');
+  if(!h[cu.id])h[cu.id]=[];
+  h[cu.id]=[id,...h[cu.id].filter(x=>x!==id)].slice(0,50);
+  try{localStorage.setItem('mx_hist',JSON.stringify(h));}catch(e){}
+}
+
+// ─── MODALS ───
+function openM(id){
+  document.getElementById(id).style.display='flex';
+  if(id==='notifModal') renderNotifs();
+  if(id==='statsModal') openStatsModal();
+  if(id==='verifyModal') openVerifyModal();
+  if(id==='termsModal'){const usr=getU(cu?.id);const tw=document.getElementById('termsWarnings');if(tw)tw.textContent=(usr?.warnings||0)+'/3';}
+}
+function closeM(id){const el=document.getElementById(id);if(el)el.style.display='none';}
+document.querySelectorAll('.modal').forEach(m=>{m.addEventListener('click',e=>{if(e.target===m)m.style.display='none';});});
+
+// ─── START ───
+window.addEventListener('load', init);
+</script>
+</body>
+</html>
